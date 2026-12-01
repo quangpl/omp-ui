@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronsUpDown,
   CircleCheck,
+  Download,
   ExternalLink,
   GitBranch,
   GitPullRequest,
@@ -33,7 +34,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ApiRequestError, api } from "@/lib/api-client";
-import type { Comment, GitActionResult, GitBranches, GitDiscardResult, GitStatus, Task } from "@/lib/types";
+import type {
+  Comment,
+  GitActionResult,
+  GitBranches,
+  GitDiscardResult,
+  GitPullResult,
+  GitStatus,
+  Task,
+} from "@/lib/types";
 import { errorMessage } from "@/components/board/format";
 
 /** Last path segment, for compact folder labels. */
@@ -47,8 +56,9 @@ function changesLabel(count: number): string {
 }
 
 /**
- * Compact header badge: current branch, plus a change-count chip. Tap the branch to list every
- * repo and switch any of them to another branch; tap the chip to commit and push everything.
+ * Compact header badge: current branch, a pull-latest button, plus a change-count chip and a
+ * discard button. Tap the branch to list every repo and switch any of them to another branch; tap
+ * the chip to commit and push everything.
  */
 export function GitIndicator({
   boardId,
@@ -138,6 +148,12 @@ export function GitIndicator({
           )}
         </PopoverContent>
       </Popover>
+      <PullLatestButton
+        compact
+        pull={() => api.git.pullBoard(boardId)}
+        repos={repos}
+        onPulled={onChanged}
+      />
       {(changes > 0 || unpushed > 0) && (
         <>
           <QuickPushChip
@@ -159,6 +175,113 @@ export function GitIndicator({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Fast-forwards every repo's checked-out branch to its upstream. The header shows it as a small
+ * icon button, the Ship panel as a labelled button beside "Discard all changes".
+ */
+function PullLatestButton({
+  pull: request,
+  repos,
+  disabled = false,
+  onPulled,
+  compact = false,
+}: {
+  /** Runs the pull request for the button's scope. */
+  pull: () => Promise<GitPullResult>;
+  repos: GitStatus[];
+  disabled?: boolean;
+  onPulled: () => void;
+  /** Small icon button (header) instead of a labelled button (Ship panel). */
+  compact?: boolean;
+}) {
+  const [pulling, setPulling] = useState(false);
+  const behind = repos.reduce((sum, repo) => sum + repo.behind, 0);
+  const hint = pulling
+    ? "Pulling…"
+    : behind > 0
+      ? `Pull latest changes (${behind} new ${behind === 1 ? "commit" : "commits"} upstream)`
+      : "Pull latest changes";
+
+  const pull = async () => {
+    if (pulling || disabled) return;
+    setPulling(true);
+    try {
+      const { results } = await request();
+      const failed = results.filter((r) => r.error);
+      const pulled = results.reduce((sum, r) => sum + r.pulled, 0);
+      if (failed.length > 0 && pulled === 0) {
+        toast.error("Couldn't pull the latest changes", {
+          description: failed.map((r) => `${folderName(r.folder)}: ${r.error}`).join("\n"),
+        });
+      } else if (failed.length > 0) {
+        toast.warning("Pulled some folders", {
+          description: failed.map((r) => `${folderName(r.folder)}: ${r.error}`).join("\n"),
+        });
+      } else if (pulled > 0) {
+        toast.success("Pulled the latest changes", {
+          description: `${pulled} new ${pulled === 1 ? "commit" : "commits"}.`,
+        });
+      } else {
+        toast("Already up to date", {
+          description: results.every((r) => r.skipped) ? "No branch tracks a remote branch to pull from." : undefined,
+        });
+      }
+    } catch (err) {
+      toast.error("Couldn't pull the latest changes", {
+        description:
+          err instanceof ApiRequestError && err.status === 409
+            ? "An agent is working in this project. Try again when it finishes."
+            : errorMessage(err),
+      });
+    } finally {
+      setPulling(false);
+      onPulled();
+    }
+  };
+
+  if (!compact) {
+    return (
+      <Button
+        variant="outline"
+        className="h-11 w-full min-w-0 transition-transform active:scale-[0.98] md:h-9"
+        disabled={disabled || pulling}
+        onClick={() => void pull()}
+      >
+        {pulling ? <LoaderCircle className="animate-spin" /> : <Download />}
+        <span className="truncate">{pulling ? "Pulling…" : "Pull latest changes"}</span>
+        {behind > 0 && !pulling && (
+          <span className="rounded-full bg-sky-500/15 px-1.5 text-[11px] leading-5 font-medium text-sky-700 tabular-nums dark:text-sky-300">
+            {behind}
+          </span>
+        )}
+      </Button>
+    );
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={() => void pull()}
+          aria-disabled={pulling || undefined}
+          aria-busy={pulling || undefined}
+          aria-label={hint}
+          className="flex h-11 shrink-0 items-center rounded-md px-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-default md:h-9"
+        >
+          {pulling ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
+          {behind > 0 && !pulling && (
+            <span className="ml-1 rounded-full bg-sky-500/15 px-1.5 text-[11px] leading-5 font-medium text-sky-700 tabular-nums dark:text-sky-300">
+              {behind}
+            </span>
+          )}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -709,14 +832,22 @@ export function ShipActions({
           </span>
         </Button>
       </div>
-      {changedFiles > 0 && (
-        <DiscardChangesButton
-          discard={() => api.git.discard(task.id)}
+      <div className={cn("grid gap-2", changedFiles > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
+        <PullLatestButton
+          pull={() => api.git.pull(task.id)}
           repos={repos}
           disabled={agentActive || busy !== null}
-          onDiscarded={onDiscarded}
+          onPulled={onDiscarded}
         />
-      )}
+        {changedFiles > 0 && (
+          <DiscardChangesButton
+            discard={() => api.git.discard(task.id)}
+            repos={repos}
+            disabled={agentActive || busy !== null}
+            onDiscarded={onDiscarded}
+          />
+        )}
+      </div>
       <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
 
       {result && <ShipResults result={result} prNoun={prNoun} linked={task.pullRequests.map((pr) => pr.url)} />}
