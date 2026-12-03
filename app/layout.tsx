@@ -13,7 +13,7 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
-  title: { default: "OMP-UI", template: "%s · OMP-UI" },
+  title: { default: "OMP-UI · AI Coding Agent Workspace", template: "%s · OMP-UI" },
   description:
     "Self-hosted web UI for the omp AI coding agent: a kanban board where cards become live agent runs in your repos, with pull requests, schedulers and stats.",
   keywords: ["omp", "oh-my-pi", "AI coding agent", "kanban", "self-hosted", "agent UI", "pull requests"],
@@ -21,13 +21,13 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "OMP-UI",
-    title: "OMP-UI",
+    title: "OMP-UI · AI Coding Agent Workspace",
     description: "Self-hosted web UI for the omp AI coding agent: kanban board, live agent runs, PRs.",
     images: ["/icon.png"],
   },
   twitter: {
     card: "summary",
-    title: "OMP-UI",
+    title: "OMP-UI · AI Coding Agent Workspace",
     description: "Self-hosted web UI for the omp AI coding agent: kanban board, live agent runs, PRs.",
     images: ["/icon.png"],
   },
