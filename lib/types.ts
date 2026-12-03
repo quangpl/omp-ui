@@ -330,7 +330,7 @@ export interface SubagentSnapshot {
 }
 
 /**
- * One row of the Visualize page's agent hub (GET /agent-hub), the roster of omp's Agent Hub: a
+ * One row of the Activity page's agent hub (GET /agent-hub), the roster of omp's Agent Hub: a
  * subagent of a recent run with its latest persisted state. Live progress of a running run
  * comes over the event stream and replaces `snapshot` in the browser.
  */
@@ -378,7 +378,7 @@ export interface AgentHubData {
 }
 
 /**
- * How full an agent's context window is: the agent's "mana" on the Visualize page is what is
+ * How full an agent's context window is: the agent's "mana" on the Activity page is what is
  * left, `1 - tokens / contextWindow`.
  */
 export interface ContextUsage {
@@ -796,7 +796,7 @@ export interface ChatStatusResponse {
 
 /** Navigation menu sections the user may hide (Settings → Menu); each one's page is `/<id>`. */
 export const DASHBOARD_MENU_IDS = [
-  "visualize",
+  "activity",
   "containers",
   "terminal",
   "files",

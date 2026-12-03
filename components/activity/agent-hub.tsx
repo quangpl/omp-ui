@@ -26,12 +26,13 @@ import {
   flatRows,
   hasUsage,
   mergeLive,
+  modelLabel,
   subtreeKeys,
   toolActivity,
   totals,
   treeGroups,
 } from "./agent-hub-model";
-import { modelLabel } from "./roles";
+import { ClampedMarkdown, ReportPanel } from "./report-panel";
 import type { LiveAgent } from "./use-live-agents";
 
 /** Rows drawn before "Show more". */
@@ -257,10 +258,25 @@ function Inspector({
         </Section>
       )}
 
+      {s.output && <ReportPanel key={`${agent.key}:report`} title="Final report" text={s.output} />}
+
+      {s.error && <ReportPanel key={`${agent.key}:error`} title="Error" text={s.error} tone="error" maxHeightClass="max-h-60" />}
+
+      {s.recentOutput && s.recentOutput.length > 0 && s.status === "running" && (
+        <ReportPanel
+          key={`${agent.key}:output`}
+          title="Live output"
+          text={[...s.recentOutput].reverse().join("\n")}
+          maxHeightClass="max-h-64"
+        />
+      )}
+
       {(s.description || s.task) && (
         <Section title="Assignment">
           {s.description && <p className="text-sm font-medium">{s.description}</p>}
-          {s.task && <p className="text-sm whitespace-pre-wrap text-muted-foreground">{s.task}</p>}
+          {s.task && s.task !== s.description && (
+            <ReportPanel key={`${agent.key}:task`} title="Task" text={s.task} maxHeightClass="max-h-56" />
+          )}
         </Section>
       )}
 
@@ -314,26 +330,6 @@ function Inspector({
           </ul>
         </Section>
       )}
-
-      {s.recentOutput && s.recentOutput.length > 0 && s.status === "running" && (
-        <Section title="Output">
-          <pre className="max-h-40 overflow-auto font-mono text-xs break-words whitespace-pre-wrap text-muted-foreground">
-            {[...s.recentOutput].reverse().join("\n")}
-          </pre>
-        </Section>
-      )}
-
-      {s.error && (
-        <Section title="Error">
-          <p className="text-sm break-words whitespace-pre-wrap text-destructive">{s.error}</p>
-        </Section>
-      )}
-
-      {s.output && (
-        <Section title="Final report">
-          <p className="max-h-72 overflow-auto text-sm break-words whitespace-pre-wrap">{s.output}</p>
-        </Section>
-      )}
     </div>
   );
 }
@@ -373,11 +369,15 @@ function ActivityLog({
               <button
                 type="button"
                 onClick={() => onOpen(line.agentKey)}
-                className="mr-2 font-mono text-xs font-medium underline-offset-2 hover:underline"
+                className="mb-1 block font-mono text-xs font-medium underline-offset-2 hover:underline"
               >
                 {line.agentId}
               </button>
-              <span className="text-sm break-words text-muted-foreground">{line.text}</span>
+              {line.kind === "response" || line.kind === "error" ? (
+                <ClampedMarkdown text={line.text} tone={line.kind === "error" ? "error" : "default"} />
+              ) : (
+                <span className={cn("text-sm break-words text-muted-foreground", line.kind === "tool" && "font-mono text-xs")}>{line.text}</span>
+              )}
             </div>
           </li>
         ))}
@@ -601,7 +601,7 @@ export function AgentHub({
 
         {view === "agents" ? (
           <div className="grid gap-4 lg:grid-cols-5">
-            <div className="min-w-0 rounded-[3px] border lg:col-span-3">
+            <div className="min-w-0 rounded-[3px] border lg:col-span-2">
               {visible.length === 0 ? (
                 <p className="py-8 text-center text-sm text-muted-foreground">No agents match.</p>
               ) : layout === "flat" ? (
@@ -640,7 +640,7 @@ export function AgentHub({
                 ))
               )}
             </div>
-            <div className="min-w-0 rounded-[3px] border lg:sticky lg:top-4 lg:col-span-2 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto">
+            <div className="min-w-0 rounded-[3px] border lg:sticky lg:top-4 lg:col-span-3 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto">
               {selected ? (
                 <Inspector agent={selected} agents={merged.agents} now={now} onSelect={select} />
               ) : (

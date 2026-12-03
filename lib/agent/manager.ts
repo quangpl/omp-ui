@@ -23,7 +23,8 @@ import {
   usageBeyond,
   type UsageSums,
 } from "@/lib/agent/session-usage";
-import { OmpRpcProcess, describeExit, type RpcExitInfo, type RpcFrame } from "@/lib/agent/rpc";
+import { MAX_IMAGES, prepareFeedbackText } from "@/lib/agent/attachments";
+import { OmpRpcProcess, describeExit, type RpcExitInfo, type RpcFrame, type RpcImage } from "@/lib/agent/rpc";
 import {
   evaluateBudget,
   evaluateRunGuards,
@@ -1304,7 +1305,11 @@ class OmpAgentManager implements AgentManager, RunControl {
       if (run.finished) return;
     }
 
-    const feedback = comments.filter((c) => c.author === "user" && !c.resolved);
+    const openFeedback = comments.filter((c) => c.author === "user" && !c.resolved);
+    // Attachment links in the feedback become `@path` mentions; their images travel with the prompt.
+    const preparedFeedback = await Promise.all(openFeedback.map((c) => prepareFeedbackText(c.body, task.id)));
+    const feedback = openFeedback.map((c, index) => ({ ...c, body: preparedFeedback[index]!.text }));
+    const images = preparedFeedback.flatMap((p) => p.images).slice(0, MAX_IMAGES);
     const senderIds = [...new Set(feedback.map((c) => c.fromTaskId).filter((id): id is string => !!id))];
     const [senderTitles, folders] = await Promise.all([
       Promise.all(senderIds.map(async (id) => (await repo.getTask(id))?.title ?? id)),
@@ -1321,7 +1326,7 @@ class OmpAgentManager implements AgentManager, RunControl {
     });
     run.runId = created.id;
     run.promptId = `prompt-${created.id}`;
-    for (const c of feedback) run.feedbackIds.add(c.id);
+    for (const c of openFeedback) run.feedbackIds.add(c.id);
 
     publish({ type: "run.updated", run: created, boardId: run.boardId });
     if (run.finished) return;
@@ -1523,7 +1528,12 @@ class OmpAgentManager implements AgentManager, RunControl {
     if (run.finished) return;
 
     run.promptSent = true;
-    const response = await proc.send({ id: run.promptId, type: "prompt", message: prompt });
+    const response = await proc.send({
+      id: run.promptId,
+      type: "prompt",
+      message: prompt,
+      ...(images.length > 0 ? { images } : {}),
+    });
     if (run.finished) return;
     await this.event(run, "status", "Prompt sent to agent");
     if (isObject(response.data) && response.data.agentInvoked === false) await this.complete(run);
@@ -1970,9 +1980,10 @@ class OmpAgentManager implements AgentManager, RunControl {
       if (run.feedbackIds.has(comment.id)) return;
       try {
         const sender = comment.fromTaskId ? await this.repo.getTask(comment.fromTaskId) : null;
-        const message = buildSteerMessage(comment, sender?.title);
+        const prepared = await prepareFeedbackText(comment.body, run.taskId);
+        const message = buildSteerMessage({ ...comment, body: prepared.text }, sender?.title);
         // Its own id keeps it apart from run.promptId, so its response cannot complete or fail the run.
-        const taken = await this.sendSteer(run, `${STEER_ID_PREFIX}${comment.id}`, message);
+        const taken = await this.sendSteer(run, `${STEER_ID_PREFIX}${comment.id}`, message, prepared.images);
         if (!taken) {
           run.restartAfter = true;
           publishSteer(run.boardId, run.taskId, comment.id, "deferred");
@@ -2013,14 +2024,14 @@ class OmpAgentManager implements AgentManager, RunControl {
    * the send's response is handled. Returns false when omp handled the message itself
    * (`agentInvoked: false`): no prompt_result follows, and the agent never saw it.
    */
-  private async sendSteer(run: ActiveRun, id: string, message: string): Promise<boolean> {
+  private async sendSteer(run: ActiveRun, id: string, message: string, images: RpcImage[] = []): Promise<boolean> {
     const proc = run.proc;
     if (!proc) return false;
     run.pendingSteers.add(id);
     let response;
     try {
       response = await proc.send(
-        { id, type: "prompt", message, streamingBehavior: "steer" },
+        { id, type: "prompt", message, ...(images.length > 0 ? { images } : {}), streamingBehavior: "steer" },
         { timeoutMs: proc.commandTimeoutMs },
       );
     } catch (err) {
@@ -2387,7 +2398,7 @@ function assistantError(message: Json): string | undefined {
 /**
  * Persisted log line for a `tool_execution_start` frame: `▸ name: detail`, plus the call's intent
  * on a second line when it differs from the detail. Board tool calls keep their JSON args as the
- * detail so readers (the Visualize tab) can recover the card ids they touch.
+ * detail so readers (the Activity page) can recover the card ids they touch.
  */
 export function describeToolStart(frame: RpcFrame): string {
   const rawArgs = isObject(frame.args) ? frame.args : undefined;

@@ -59,7 +59,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     shortcuts: [
       { label: "Projects home", keys: ["G P", "G H"] },
       { label: "Schedulers", keys: ["G C"] },
-      { label: "Visualize", keys: ["G V"] },
+      { label: "Activity", keys: ["G V"] },
       { label: "Containers (Docker)", keys: ["G D"], adminOnly: true },
       { label: "Terminal", keys: ["G X"], adminOnly: true },
       { label: "Files", keys: ["G F"] },

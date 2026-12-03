@@ -19,7 +19,7 @@ export const GO_SHORTCUTS: readonly GoShortcut[] = [
   { key: "p", href: "/", label: "Projects" },
   { key: "h", href: "/", label: "Projects" },
   { key: "c", href: "/schedulers", label: "Schedulers" },
-  { key: "v", href: "/visualize", label: "Visualize" },
+  { key: "v", href: "/activity", label: "Activity" },
   { key: "d", href: "/containers", label: "Containers" },
   { key: "x", href: "/terminal", label: "Terminal" },
   { key: "f", href: "/files", label: "Files" },

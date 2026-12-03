@@ -1,8 +1,7 @@
 "use client";
 
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import {
-  ArrowDown,
   Brain,
   ChevronRight,
   Info,
@@ -10,63 +9,34 @@ import {
   LoaderCircle,
   MessageSquareText,
   Network,
-  ScrollText,
-  Terminal,
-  TextWrap,
   TriangleAlert,
   Wrench,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { api } from "@/lib/api-client";
-import { SUBAGENT_STATUS_LABELS, parseSubagent } from "@/lib/subagents";
-import {
-  type StepAction,
-  type SubagentChange,
-  type TimelineItem,
-  type ToolAction,
-  buildTimeline,
-  parseToolCall,
-} from "@/lib/run-log";
-import type { Run, RunEvent, RunStatus, SubagentSnapshot } from "@/lib/types";
-import type { BoardStreamListener } from "@/hooks/use-board";
-import {
-  errorMessage,
-  formatDateTime,
-  formatDuration,
-  formatRelative,
-  useNow,
-} from "@/components/board/format";
+import { SUBAGENT_STATUS_LABELS } from "@/lib/subagents";
+import { type StepAction, type SubagentChange, type TimelineItem, type ToolAction, parseToolCall } from "@/lib/run-log";
+import type { RunEvent, RunStatus } from "@/lib/types";
+import { formatDateTime, formatDuration } from "@/components/board/format";
 import { AttachmentStrip, RichText } from "@/components/board/rich-text";
-import { RunAgents, SubagentStatusIcon, subagentAnchor } from "@/components/board/run-agents";
-import { ACTIVITY_ICON } from "@/components/visualize/activity-icons";
-import { toolActivityKind } from "@/components/visualize/activity";
+import { SubagentStatusIcon, subagentAnchor } from "@/components/board/run-agents";
+import { ACTIVITY_ICON } from "@/components/activity/activity-icons";
+import { toolActivityKind } from "@/components/activity/activity";
 
-const PAGE_SIZE = 500;
-const COLLAPSED_RUN_COUNT = 3;
-/** Distance from the bottom (px) still treated as "following" the log. */
-const STICK_THRESHOLD = 48;
 /** A step with more actions than this shows only `ACTIONS_PEEK` of them until expanded. */
 const ACTIONS_INLINE = 5;
 const ACTIONS_PEEK = 3;
 /** Text longer than this (or with more lines than its clamp) gets a "Show more" toggle. */
 const CLAMP_CHARS = 220;
-/** localStorage keys of the view preferences. */
-const WRAP_KEY = "omp-ui:agent-log-wrap";
-const VIEW_KEY = "omp-ui:agent-log-view";
 /** Tools whose recorded detail is code (a shell command) rather than prose. */
 const CODE_TOOLS: Record<string, true> = { bash: true };
-
-type LogView = "steps" | "raw";
 
 /**
  * Monospace output in the raw view wraps by default; with wrapping off it keeps its lines and
  * the timeline scrolls sideways inside its own box (driven by `data-wrap` on `group/log`).
  */
-const MONO_WRAP =
+export const MONO_WRAP =
   "whitespace-pre-wrap break-all group-data-[wrap=false]/log:whitespace-pre group-data-[wrap=false]/log:break-normal";
 
 const RUN_STATUS: Record<RunStatus, { label: string; className: string }> = {
@@ -82,7 +52,7 @@ const RUN_STATUS: Record<RunStatus, { label: string; className: string }> = {
   aborted: { label: "Stopped", className: "bg-muted text-muted-foreground" },
 };
 
-function RunStatusBadge({ status }: { status: RunStatus }) {
+export function RunStatusBadge({ status }: { status: RunStatus }) {
   const { label, className } = RUN_STATUS[status];
   return (
     <Badge className={cn("gap-1", className)}>
@@ -90,39 +60,6 @@ function RunStatusBadge({ status }: { status: RunStatus }) {
       {label}
     </Badge>
   );
-}
-
-function withoutKey<V>(map: ReadonlyMap<string, V>, key: string): Map<string, V> {
-  const next = new Map(map);
-  next.delete(key);
-  return next;
-}
-
-/** Merge events by `seq`, keeping ascending order and dropping duplicates. */
-function mergeEvents(prev: RunEvent[], incoming: RunEvent[]): RunEvent[] {
-  if (incoming.length === 0) return prev;
-  const lastSeq = prev.length ? prev[prev.length - 1].seq : Number.NEGATIVE_INFINITY;
-  const ascending = incoming.every((event, i) => i === 0 || incoming[i - 1].seq < event.seq);
-  if (ascending && incoming[0].seq > lastSeq) return prev.concat(incoming);
-  const bySeq = new Map(prev.map((event) => [event.seq, event]));
-  for (const event of incoming) bySeq.set(event.seq, event);
-  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
-}
-
-function readPreference(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writePreference(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Not persisted (private mode); the choice still applies.
-  }
 }
 
 /** Prose clamped to a few lines, with a toggle when there is more to read. */
@@ -168,7 +105,7 @@ function Offset({ at, start }: { at: string; start: string }) {
 }
 
 /** One event as recorded, for the raw view. */
-function RawEventLine({ event }: { event: RunEvent }) {
+export function RawEventLine({ event }: { event: RunEvent }) {
   switch (event.kind) {
     case "status":
       return (
@@ -394,7 +331,7 @@ function RailDot({ className }: { className?: string }) {
 }
 
 /** One timeline entry: a step (what the agent thought or said, then did), a status line or an error. */
-function TimelineEntry({
+export function TimelineEntry({
   item,
   runId,
   start,
@@ -482,7 +419,7 @@ function TimelineEntry({
 }
 
 /** At-a-glance shape of the run: how much it did and through what. */
-function RunOverview({ events, agents }: { events: RunEvent[]; agents: number }) {
+export function RunOverview({ events, agents }: { events: RunEvent[]; agents: number }) {
   let tools = 0;
   let messages = 0;
   let errors = 0;
@@ -525,7 +462,7 @@ function RunOverview({ events, agents }: { events: RunEvent[]; agents: number })
   );
 }
 
-interface LiveOutput {
+export interface LiveOutput {
   kind: "text" | "thinking";
   /** Accumulated text of the message being written. */
   text: string;
@@ -539,7 +476,7 @@ const Caret = () => (
 );
 
 /** Pulsing status dot: a solid dot with a breathing halo (transform/opacity only). */
-function LiveDot({ className }: { className?: string }) {
+export function LiveDot({ className }: { className?: string }) {
   return (
     <span aria-hidden className={cn("relative inline-flex size-2 shrink-0", className)}>
       <span className="absolute inset-0 rounded-full bg-primary animate-breathe" />
@@ -548,7 +485,7 @@ function LiveDot({ className }: { className?: string }) {
   );
 }
 
-function WorkingIndicator() {
+export function WorkingIndicator() {
   return (
     <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
       <LiveDot />
@@ -558,7 +495,7 @@ function WorkingIndicator() {
 }
 
 /** Placeholder shaped like the steps timeline while a run's events load. */
-function LogSkeleton() {
+export function LogSkeleton() {
   return (
     <div aria-busy className="mt-1 ml-[5px] flex flex-col gap-5 border-l pl-4">
       <span className="sr-only">Loading log…</span>
@@ -574,7 +511,7 @@ function LogSkeleton() {
 }
 
 /** The agent's in-progress message, updated from `run.delta` until the persisted event lands. */
-function LiveBlock({ live }: { live: LiveOutput }) {
+export function LiveBlock({ live }: { live: LiveOutput }) {
   if (live.kind === "thinking") {
     return (
       <div data-testid="live-output" aria-live="polite" className="text-xs text-muted-foreground italic">
@@ -594,417 +531,6 @@ function LiveBlock({ live }: { live: LiveOutput }) {
     <div data-testid="live-output" aria-live="polite" className="text-sm leading-relaxed">
       <RichText text={live.text} />
       <Caret />
-    </div>
-  );
-}
-
-export function AgentLog({
-  runs,
-  subscribe,
-  scrollRef,
-  visible,
-}: {
-  runs: Run[];
-  subscribe: (listener: BoardStreamListener) => () => void;
-  /** The scroll container the log lives in (used for follow-the-tail scrolling). */
-  scrollRef: RefObject<HTMLDivElement | null>;
-  /** Whether the log tab is currently shown. */
-  visible: boolean;
-}) {
-  const sortedRuns = useMemo(
-    () => runs.slice().sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
-    [runs],
-  );
-  // null = follow the latest run.
-  const [pickedRunId, setPickedRunId] = useState<string | null>(null);
-  const [showAllRuns, setShowAllRuns] = useState(false);
-  // "steps": readable timeline (default); "raw": every event as recorded.
-  const [view, setViewState] = useState<LogView>("steps");
-  // Raw view: wrap long monospace lines (default) or keep them and scroll the timeline sideways.
-  const [wrap, setWrapState] = useState(true);
-  useEffect(() => {
-    setViewState(readPreference(VIEW_KEY) === "raw" ? "raw" : "steps");
-    setWrapState(readPreference(WRAP_KEY) !== "false");
-  }, []);
-  const setView = (next: LogView) => {
-    setViewState(next);
-    writePreference(VIEW_KEY, next);
-  };
-  const setWrap = (next: boolean) => {
-    setWrapState(next);
-    writePreference(WRAP_KEY, String(next));
-  };
-  const selectedRun =
-    (pickedRunId && sortedRuns.find((run) => run.id === pickedRunId)) || sortedRuns[0] || null;
-  const runId = selectedRun?.id ?? null;
-  const running = selectedRun?.status === "running";
-  const now = useNow(sortedRuns.some((run) => run.status === "running") ? 1000 : 30_000);
-
-  const [events, setEvents] = useState<RunEvent[]>([]);
-  const [loadedRunId, setLoadedRunId] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  // Streaming preview of the message the agent is writing right now (selected run only).
-  const [live, setLive] = useState<LiveOutput | null>(null);
-  // Subagent progress published between their persisted `agent` events (selected run only).
-  const [liveAgents, setLiveAgents] = useState<ReadonlyMap<string, SubagentSnapshot>>(new Map());
-  useEffect(() => {
-    setLive(null);
-    setLiveAgents(new Map());
-  }, [runId]);
-  useEffect(() => {
-    if (!running) {
-      setLive(null);
-      setLiveAgents(new Map());
-    }
-  }, [running]);
-  const runIdRef = useRef(runId);
-  runIdRef.current = runId;
-  const lastSeqRef = useRef(0);
-  lastSeqRef.current = events.length ? events[events.length - 1].seq : 0;
-
-  // Initial page-through of a run's events; on reconnect, fetch only what was missed.
-  useEffect(() => {
-    if (!runId) {
-      setEvents([]);
-      setLoadedRunId(null);
-      return;
-    }
-    let cancelled = false;
-    const fresh = loadedRunId !== runId;
-    if (fresh) setEvents([]);
-    (async () => {
-      let after = fresh ? 0 : lastSeqRef.current;
-      for (;;) {
-        const page = await api.runs.events(runId, after, PAGE_SIZE);
-        if (cancelled) return;
-        if (page.length > 0) {
-          setEvents((prev) => mergeEvents(prev, page));
-          after = page[page.length - 1].seq;
-        }
-        if (page.length < PAGE_SIZE) break;
-      }
-      setLoadedRunId(runId);
-    })().catch((err) => {
-      if (!cancelled) toast.error("Couldn't load agent log", { description: errorMessage(err) });
-    });
-    return () => {
-      cancelled = true;
-    };
-    // loadedRunId is intentionally read, not tracked: it only distinguishes first load from refetch.
-  }, [runId, reloadKey]);
-
-  useEffect(
-    () =>
-      subscribe((event) => {
-        if (event.type === "stream.reconnected") {
-          setReloadKey((key) => key + 1);
-        } else if (event.type === "run.event" && event.event.runId === runIdRef.current) {
-          const persisted = event.event;
-          setEvents((prev) => mergeEvents(prev, [persisted]));
-          if (persisted.kind === "agent") {
-            // A persisted snapshot is newer than any live one before it.
-            const id = parseSubagent(persisted.text)?.id;
-            if (id) setLiveAgents((prev) => (prev.has(id) ? withoutKey(prev, id) : prev));
-          } else {
-            // The finished message replaces its streaming preview.
-            setLive((prev) => (prev && prev.kind === persisted.kind ? null : prev));
-          }
-        } else if (event.type === "run.delta" && event.runId === runIdRef.current) {
-          setLive({ kind: event.kind, text: event.text });
-        } else if (event.type === "run.agent" && event.runId === runIdRef.current) {
-          const { agent } = event;
-          setLiveAgents((prev) => new Map(prev).set(agent.id, agent));
-        }
-      }),
-    [subscribe],
-  );
-
-  const items = useMemo(() => buildTimeline(events), [events]);
-  // The run's closing message: its last message, unless the agent did more after it.
-  const finalKey = useMemo(() => {
-    const last = items.findLast((item) => item.type === "step");
-    return last?.type === "step" && last.lead?.kind === "text" && last.actions.length === 0 ? last.key : null;
-  }, [items]);
-  const agents = useMemo(() => {
-    const latest = new Map<string, SubagentSnapshot>();
-    for (const event of events) {
-      if (event.kind !== "agent") continue;
-      const agent = parseSubagent(event.text);
-      if (agent) latest.set(agent.id, agent);
-    }
-    for (const [id, agent] of liveAgents) if (latest.has(id)) latest.set(id, agent);
-    return [...latest.values()];
-  }, [events, liveAgents]);
-
-  // Follow the tail while the run is live, unless the user scrolled up.
-  const endRef = useRef<HTMLDivElement>(null);
-  const followRef = useRef(true);
-  const [following, setFollowing] = useState(true);
-
-  const distanceFromEnd = useCallback(() => {
-    const container = scrollRef.current;
-    const end = endRef.current;
-    if (!container || !end) return 0;
-    return end.getBoundingClientRect().bottom - container.getBoundingClientRect().bottom;
-  }, [scrollRef]);
-
-  const scrollToEnd = useCallback(() => {
-    const container = scrollRef.current;
-    if (!container) return;
-    const distance = distanceFromEnd();
-    if (distance > 0) container.scrollTop += distance + 16;
-  }, [scrollRef, distanceFromEnd]);
-
-  useEffect(() => {
-    const container = scrollRef.current;
-    if (!container || !visible) return;
-    const onScroll = () => {
-      const follow = distanceFromEnd() < STICK_THRESHOLD;
-      followRef.current = follow;
-      setFollowing(follow);
-    };
-    container.addEventListener("scroll", onScroll, { passive: true });
-    return () => container.removeEventListener("scroll", onScroll);
-  }, [scrollRef, visible, distanceFromEnd]);
-
-  useEffect(() => {
-    followRef.current = true;
-    setFollowing(true);
-  }, [runId]);
-
-  useLayoutEffect(() => {
-    if (visible && running && followRef.current) scrollToEnd();
-  }, [items, live, visible, running, scrollToEnd]);
-
-  if (sortedRuns.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-        <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <Terminal className="size-5" />
-        </span>
-        <p className="max-w-xs text-sm text-muted-foreground">
-          No runs yet. Press Start to run the agent.
-        </p>
-      </div>
-    );
-  }
-
-  const visibleRuns = showAllRuns ? sortedRuns : sortedRuns.slice(0, COLLAPSED_RUN_COUNT);
-
-  return (
-    <div className="flex min-w-0 flex-col gap-5 px-4 py-5 md:px-5">
-      {sortedRuns.length > 1 && (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-medium text-muted-foreground">Runs</h3>
-          <ul className="flex flex-col gap-1.5">
-            {visibleRuns.map((run) => {
-              const selected = run.id === runId;
-              const end = run.endedAt ? new Date(run.endedAt).getTime() : now;
-              return (
-                <li key={run.id}>
-                  <button
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setPickedRunId(run.id === sortedRuns[0].id ? null : run.id)}
-                    className={cn(
-                      "flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm outline-none pressable focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-10",
-                      selected ? "border-foreground/25 bg-muted" : "hover:bg-muted/50",
-                    )}
-                  >
-                    <RunStatusBadge status={run.status} />
-                    <time
-                      dateTime={run.startedAt}
-                      title={formatDateTime(run.startedAt)}
-                      className="min-w-0 truncate text-muted-foreground"
-                    >
-                      {formatRelative(run.startedAt, now)}
-                    </time>
-                    <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
-                      {formatDuration(end - new Date(run.startedAt).getTime())}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {sortedRuns.length > COLLAPSED_RUN_COUNT && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="self-start pressable max-md:h-11"
-              onClick={() => setShowAllRuns((value) => !value)}
-            >
-              {showAllRuns ? "Show fewer runs" : `Show all ${sortedRuns.length} runs`}
-            </Button>
-          )}
-        </div>
-      )}
-
-      {selectedRun && (
-        <div data-wrap={view === "raw" ? wrap : true} className="group/log flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 text-xs text-muted-foreground">
-            <RunStatusBadge status={selectedRun.status} />
-            <span title={formatDateTime(selectedRun.startedAt)}>
-              Started {formatRelative(selectedRun.startedAt, now)}
-            </span>
-            <span className="font-mono tabular-nums">
-              ·{" "}
-              {formatDuration(
-                (selectedRun.endedAt ? new Date(selectedRun.endedAt).getTime() : now) -
-                  new Date(selectedRun.startedAt).getTime(),
-              )}
-            </span>
-            {running && (
-              <span
-                title={following ? "Scrolls with new output" : "Scroll to the end to follow again"}
-                className={cn(
-                  "inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium",
-                  following
-                    ? "bg-primary/10 text-primary dark:bg-primary/15"
-                    : "bg-muted text-muted-foreground",
-                )}
-              >
-                {following ? (
-                  <LiveDot className="size-1.5" />
-                ) : (
-                  <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground/60" />
-                )}
-                {following ? "Live" : "Paused"}
-              </span>
-            )}
-            <div className="ml-auto flex items-center gap-1">
-              {view === "raw" && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  role="switch"
-                  aria-checked={wrap}
-                  title="Wrap long lines of tool calls, errors and the prompt"
-                  onClick={() => setWrap(!wrap)}
-                  className={cn(
-                    "h-8 gap-1.5 px-2 text-xs text-muted-foreground pressable max-md:h-11 max-md:px-3",
-                    wrap && "bg-accent text-foreground",
-                  )}
-                >
-                  <TextWrap />
-                  Wrap
-                </Button>
-              )}
-              <div role="radiogroup" aria-label="Log view" className="inline-flex rounded-lg bg-muted p-0.5">
-                {(
-                  [
-                    { value: "steps", label: "Steps", icon: ListTree, title: "What the agent did, step by step" },
-                    { value: "raw", label: "Raw", icon: ScrollText, title: "Every event as recorded" },
-                  ] as const
-                ).map(({ value, label, icon: Icon, title }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={view === value}
-                    title={title}
-                    onClick={() => setView(value)}
-                    className={cn(
-                      "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium outline-none pressable focus-visible:ring-3 focus-visible:ring-ring/50 max-md:h-10 max-md:px-3",
-                      view === value
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="size-3.5" />
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <RunOverview events={events} agents={agents.length} />
-
-          {selectedRun.prompt && (
-            <details className="group rounded-lg border text-xs">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 px-3 font-medium text-muted-foreground select-none md:min-h-9 [&::-webkit-details-marker]:hidden">
-                <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
-                Prompt
-              </summary>
-              <pre
-                className={cn(
-                  "scrollbar-subtle max-h-72 overflow-auto overscroll-contain border-t px-3 py-2 font-mono leading-relaxed",
-                  MONO_WRAP,
-                  "break-words",
-                )}
-              >
-                {selectedRun.prompt}
-              </pre>
-            </details>
-          )}
-
-          {agents.length > 0 && <RunAgents runId={selectedRun.id} agents={agents} />}
-
-          {agents.length > 0 && events.length > 0 && (
-            <h3 className="-mb-1 text-xs font-medium text-muted-foreground">Timeline</h3>
-          )}
-          {loadedRunId !== runId && events.length === 0 ? (
-            <LogSkeleton />
-          ) : events.length === 0 && !running ? (
-            <p className="py-4 text-sm text-muted-foreground">No output recorded for this run.</p>
-          ) : view === "steps" ? (
-            <ol data-testid="log-steps" className="mt-1 ml-[5px] flex min-w-0 flex-col gap-4 border-l pl-4">
-              {items.map((item, i) => (
-                <TimelineEntry
-                  key={item.key}
-                  item={item}
-                  runId={selectedRun.id}
-                  start={selectedRun.startedAt}
-                  live={running && !live && i === items.length - 1}
-                  final={!running && item.key === finalKey}
-                />
-              ))}
-              {running && (
-                <li className="relative">
-                  <LiveDot className="absolute top-[3px] -left-[21.5px] size-2.5" />
-                  {live ? <LiveBlock live={live} /> : <WorkingIndicator />}
-                </li>
-              )}
-            </ol>
-          ) : (
-            <div
-              data-vaul-no-drag
-              className="flex min-w-0 flex-col gap-2.5 group-data-[wrap=false]/log:scroll-row group-data-[wrap=false]/log:pb-2"
-            >
-              {events.map((event) => (
-                <div
-                  key={event.seq}
-                  // Wrapped lines only: containment would clip unwrapped lines that scroll sideways.
-                  className="group-data-[wrap=true]/log:content-auto group-data-[wrap=true]/log:[contain-intrinsic-size:auto_24px]"
-                >
-                  <RawEventLine event={event} />
-                </div>
-              ))}
-              {running && (live ? <LiveBlock live={live} /> : <WorkingIndicator />)}
-            </div>
-          )}
-          <div ref={endRef} />
-        </div>
-      )}
-
-      {running && !following && (
-        <div className="pointer-events-none sticky bottom-3 flex justify-center">
-          <Button
-            size="sm"
-            variant="secondary"
-            className="pointer-events-auto rounded-full shadow-diffuse pressable max-md:h-11 max-md:px-4"
-            onClick={() => {
-              followRef.current = true;
-              setFollowing(true);
-              scrollToEnd();
-            }}
-          >
-            <ArrowDown />
-            Jump to latest
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

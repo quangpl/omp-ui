@@ -8,9 +8,8 @@ import {
   toolActivity,
   totals,
   treeGroups,
-} from "@/components/visualize/agent-hub-model";
-import type { LiveAgent } from "@/components/visualize/use-live-agents";
-import { EMPTY_STATS } from "@/components/visualize/use-live-agents";
+} from "@/components/activity/agent-hub-model";
+import type { LiveAgent } from "@/components/activity/use-live-agents";
 import type { AgentHubActivity, AgentHubAgent, SubagentSnapshot } from "@/lib/types";
 
 function agent(
@@ -92,7 +91,7 @@ describe("totals", () => {
 
 describe("mergeLive", () => {
   const liveEntry = (helpers: Record<string, SubagentSnapshot>): Record<string, LiveAgent> => ({
-    t1: { runId: "run1", helpers, contacts: [], stats: EMPTY_STATS },
+    t1: { runId: "run1", helpers },
   });
   const cards = new Map([["t1", { boardId: "b1", boardName: "Board", title: "Fix login" }]]);
 

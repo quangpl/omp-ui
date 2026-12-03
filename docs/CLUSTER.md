@@ -118,8 +118,8 @@ The relay is light: on a loopback measurement an omp message takes about 0.1 ms 
 than over a local pipe, and file transfers run at well over 100 MiB/s, so a node's network link, not
 the protocol, sets the pace.
 
-The UI shows where each card runs: while a card runs, its board card, its details and every agent on
-the Visualize page (control room, factory floor, worksites) name the machine; a card's
+The UI shows where each card runs: while a card runs, its board card and its details name the
+machine; a card's
 run report and details say which machine ran it.
 
 ## Failures and failover

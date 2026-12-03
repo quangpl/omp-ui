@@ -27,7 +27,7 @@ describe("foldAgentEvent", () => {
     expect(fold.activity.map((a) => [a.agentId, a.kind, a.text])).toEqual([
       ["Scout", "lifecycle", "Started: Map the repo"],
       ["Scout", "lifecycle", "Completed"],
-      ["Scout", "response", "Found 3 modules"],
+      ["Scout", "response", "Found\n3 modules"],
       ["Scout.Deep", "lifecycle", "Failed"],
       ["Scout.Deep", "error", "boom"],
     ]);

@@ -127,9 +127,8 @@ test("the agent log streams output live, then shows the persisted result", async
   await page.goto(`/b/${board.id}?task=${task.id}`);
   await markNoReload(page);
   const detail = page.getByRole("dialog", { name: task.title });
-  await detail.getByRole("tab", { name: /Agent log/ }).click();
   const log = detail.getByRole("tabpanel");
-  await expect(log.getByText("No runs yet", { exact: false })).toBeVisible();
+  await expect(log.getByText("No activity yet", { exact: false })).toBeVisible();
 
   await detail.getByRole("button", { name: "Start", exact: true }).click();
   const live = detail.getByTestId("live-output");
@@ -151,7 +150,7 @@ test("the agent log streams output live, then shows the persisted result", async
   await expect(detail.getByRole("status", { name: "Status" })).toHaveText(/Done/, {
     timeout: AGENT_TIMEOUT,
   });
-  await expect(log.getByText("Succeeded", { exact: true })).toBeVisible();
+  await expect(log.getByRole("button", { name: /^Succeeded/ })).toBeVisible();
 
   const res = await request.get(`/api/v1/tasks/${task.id}`, {
     headers: { Authorization: `Bearer ${await apiToken(request)}` },

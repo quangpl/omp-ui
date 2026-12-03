@@ -15,10 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Card Ship panel: a **Pull latest changes** button beside **Discard all changes** fast-forwards the project repos (`POST /tasks/:id/git/pull`).
 - Create PR/MR saves the opened PR/MR link on the card (`Task.pullRequests`); the Ship panel then shows **Open PR/MR** instead of asking to create it again.
 - Activity chat and agent log render images in place when the text links to one (`[shot](…png)`, a bare image URL, or an app file path in backticks) instead of showing only a file chip or path.
-- Visualize: the **Agent hub** section now shows the roster of omp's Agent Hub (subagents of recent runs with status, model, age, activity, cost/time/requests/tools/tokens, inspector, parent/child tree, activity log) instead of omp usage statistics, which stay on the Stats page (`GET /agent-hub`).
+- Activity: the **Agent hub** section now shows the roster of omp's Agent Hub (subagents of recent runs with status, model, age, activity, cost/time/requests/tools/tokens, inspector, parent/child tree, activity log) instead of omp usage statistics, which stay on the Stats page (`GET /agent-hub`).
+- Card feedback composer (Activity tab and Review chat) accepts attachments like the omp chat input: a paperclip file picker, pasted images/files, and drag & drop. The agent receives them as `@path` mentions, and images also as native image input.
 
 ### Changed
 
+- Visualize is now **Activity** (`/activity`; `/visualize` redirects, the Settings → Menu id `visualize` is now `activity` and saved choices carry over). Only the **Agent hub** stays: the factory floor, control room and worksites are gone.
+- Agent hub: the final report, error, live output and assignment of an agent render as Markdown with a Rendered / Raw switch, copy and a full-size reader, and the activity log renders responses as Markdown (up to 4000 characters, line breaks kept) instead of one clipped line. The roster is narrower and the inspector wider.
+- Code blocks in agent text (agent log, comments, reports, Activity) get syntax colours for common languages and JSON, green/red lines for diffs, a copy button, and collapse past 28 lines.
+
+- Card detail: **Agent log** and **Activity** are merged into one **Activity** tab, a single chronological stream like the OMP CLI (messages, thinking, tool actions, subagents, results) with the composer pinned at the bottom, a **Stop** button, live follow-the-tail scrolling and **Jump to latest**; older runs are collapsed.
 - **Restart server** reinstalls the dependencies, rebuilds and restarts the current deployment (background, terminal, pm2 or systemd) instead of pulling or updating omp-ui first; `omp-ui restart` and `omp-ui pm2 restart` take `--install`.
 - Stats (quota, balances, usage totals and per-model table) cover only the Main AI provider from Settings → AI Providers; agents, projects and hourly spend are hidden while another provider has usage, as omp cannot split them.
 

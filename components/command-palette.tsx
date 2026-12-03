@@ -470,12 +470,12 @@ export function CommandPalette() {
         run: go("/schedulers"),
       },
       {
-        id: "go:visualize",
+        id: "go:activity",
         group: "Go to",
-        label: "Visualize",
+        label: "Activity",
         keys: ["G", "V"],
         icon: <RadarIcon className="size-4" />,
-        run: go("/visualize"),
+        run: go("/activity"),
       },
       // Docker and the server shell are admin-only APIs; regular users don't get the links.
       ...(isAdmin

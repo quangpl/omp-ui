@@ -312,7 +312,7 @@ export const api = {
   wordCompletions: () => request<{ model: WordModelData }>("/system/word-completions"),
   /** Home dashboard aggregate: projects, totals, cards needing attention, recent results, queue. */
   dashboard: () => request<Dashboard>("/dashboard"),
-  /** Visualize page's agent hub: subagents of recent runs and their activity log. */
+  /** Activity page's agent hub: subagents of recent runs and their activity log. */
   agentHub: () => request<AgentHubData>("/agent-hub"),
   /** Artifacts page: every project with its final results in the period (newest result first). */
   artifacts: {

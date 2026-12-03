@@ -9,6 +9,13 @@ export interface RpcFrame {
   [key: string]: unknown;
 }
 
+/** An image sent with a `prompt` command, like one pasted into the omp TUI (`data` is base64 without a data: prefix). */
+export interface RpcImage {
+  type: "image";
+  mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
+  data: string;
+}
+
 /** A command written to omp's stdin. `id` is generated when omitted. */
 export interface RpcCommand {
   type: string;

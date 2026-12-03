@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 export const TOP_TABS = [
   { href: "/", label: "Projects", icon: LayoutGridIcon, phoneTab: true, advanced: false },
   { href: "/schedulers", label: "Schedulers", icon: CalendarClockIcon, phoneTab: true, advanced: false },
-  { href: "/visualize", label: "Visualize", icon: RadarIcon, phoneTab: false, advanced: false },
+  { href: "/activity", label: "Activity", icon: RadarIcon, phoneTab: false, advanced: false },
   { href: "/stats", label: "Stats", icon: ChartColumnIcon, phoneTab: true, advanced: false },
   { href: "/settings", label: "Settings", icon: SettingsIcon, phoneTab: true, advanced: false },
   { href: "/containers", label: "Containers", icon: ContainerIcon, phoneTab: false, advanced: true },

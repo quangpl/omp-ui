@@ -25,12 +25,15 @@ const KEY = "app_settings";
  * menus the user chose from, so every id added since shows until hidden.
  */
 const LEGACY_DASHBOARD_MENUS: readonly string[] = [
-  "visualize",
+  "activity",
   "containers",
   "terminal",
   "stats",
   "settings",
 ];
+
+/** The Activity page was the Visualize page: settings saved under the old menu id keep their choice. */
+const renamedMenu = (id: unknown) => (id === "visualize" ? "activity" : id);
 
 /**
  * The stored record: AppSettings plus `knownDashboardMenus`, the DASHBOARD_MENU_IDS that existed when
@@ -99,8 +102,14 @@ async function storedAppSettings(repo: Repository): Promise<AppSettings> {
   try {
     const { knownDashboardMenus, ...settings } = JSON.parse(raw) as Partial<StoredSettings>;
     return sanitize(
-      { ...base, ...settings },
-      Array.isArray(knownDashboardMenus) ? knownDashboardMenus : LEGACY_DASHBOARD_MENUS,
+      {
+        ...base,
+        ...settings,
+        visibleDashboardMenus: Array.isArray(settings.visibleDashboardMenus)
+          ? settings.visibleDashboardMenus.map(renamedMenu)
+          : settings.visibleDashboardMenus,
+      } as AppSettings,
+      Array.isArray(knownDashboardMenus) ? knownDashboardMenus.map(renamedMenu) : LEGACY_DASHBOARD_MENUS,
     );
   } catch {
     return base;

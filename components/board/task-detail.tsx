@@ -16,7 +16,6 @@ import {
   Paperclip,
   Pencil,
   Rocket,
-  Terminal,
   Trash2,
   TriangleAlert,
   Upload,
@@ -72,7 +71,7 @@ import {
   type Task,
 } from "@/lib/types";
 import { type BoardStreamListener, useQueueNode } from "@/hooks/use-board";
-import { AgentLog } from "@/components/board/agent-log";
+import { TaskActivity } from "@/components/board/task-activity";
 import { TaskProgressIcon, TodoListSection } from "@/components/board/task-progress";
 import { CommentThread } from "@/components/board/comment-thread";
 import { DETAIL_HEADING_CLASS, DetailSection } from "@/components/board/detail-section";
@@ -333,7 +332,7 @@ interface DetailState {
 }
 
 /** Panel tabs in order; ] / [ step through them. */
-const DETAIL_TABS = ["activity", "log", "review"] as const;
+const DETAIL_TABS = ["activity", "review"] as const;
 type DetailTab = (typeof DETAIL_TABS)[number];
 
 /** Desktop sheet width: normal, or nearly full screen (Review). */
@@ -973,18 +972,13 @@ function TaskDetailBody({
                 <TabsTrigger value="activity" className={TAB_TRIGGER_CLASS}>
                   <MessageSquare />
                   Activity
-                  {comments.length > 0 && <TabCount>{comments.length}</TabCount>}
-                </TabsTrigger>
-                <TabsTrigger value="log" className={TAB_TRIGGER_CLASS}>
-                  <Terminal />
-                  Agent log
                   {active ? (
                     <span aria-label="Agent active" className="relative flex size-1.5">
                       <span aria-hidden className="absolute inset-0 rounded-full bg-primary animate-breathe" />
                       <span className="relative size-1.5 rounded-full bg-primary" />
                     </span>
                   ) : (
-                    runs.length > 0 && <TabCount>{runs.length}</TabCount>
+                    comments.length > 0 && <TabCount>{comments.length}</TabCount>
                   )}
                 </TabsTrigger>
                 <TabsTrigger value="review" className={TAB_TRIGGER_CLASS}>
@@ -1002,25 +996,24 @@ function TaskDetailBody({
               </TabsList>
             </div>
           </div>
-          <TabsContent value="activity" className="min-w-0">
+          <TabsContent value="activity" forceMount className="min-w-0 data-[state=inactive]:hidden">
             {detail ? (
-              <CommentThread
+              <TaskActivity
                 task={task}
                 comments={comments}
+                runs={runs}
                 cards={tasks}
+                steerStates={steerStates}
+                subscribe={subscribe}
+                scrollRef={scrollRef}
+                visible={tab === "activity"}
+                boardId={task.boardId}
                 onOpenCard={onOpenTask}
                 onSend={send}
                 onSetResolved={setResolved}
-                runs={runs}
-                steerStates={steerStates}
+                onStop={() => void toggleAgent(false)}
+                stopping={agentBusy}
               />
-            ) : (
-              <ThreadSkeleton />
-            )}
-          </TabsContent>
-          <TabsContent value="log" forceMount className="min-w-0 data-[state=inactive]:hidden">
-            {detail ? (
-              <AgentLog runs={runs} subscribe={subscribe} scrollRef={scrollRef} visible={tab === "log"} />
             ) : (
               <ThreadSkeleton />
             )}

@@ -1,4 +1,4 @@
-// Pure logic of the Visualize page's agent hub: merging live progress into the server's roster,
+// Pure logic of the Activity page's agent hub: merging live progress into the server's roster,
 // filtering, ordering, the parent/child tree and the aggregates in the header.
 import type { AgentHubActivity, AgentHubActivityKind, AgentHubAgent, SubagentSnapshot, SubagentStatus } from "@/lib/types";
 import type { LiveAgent } from "./use-live-agents";
@@ -268,4 +268,13 @@ export function filterActivity(
       (!scope || scope.has(line.agentKey)) &&
       (!needle || line.text.toLowerCase().includes(needle) || line.agentId.toLowerCase().includes(needle)),
   );
+}
+
+/**
+ * Compact model name for chips: the model id without its provider prefix
+ * ("anthropic/claude-sonnet-4-5" → "claude-sonnet-4-5"). The full id belongs in the tooltip.
+ */
+export function modelLabel(model: string): string {
+  const trimmed = model.trim();
+  return trimmed.slice(trimmed.lastIndexOf("/") + 1).trim() || trimmed;
 }

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 const FIELD = "h-11 md:h-9";
 
 const MENUS: Record<DashboardMenuId, { label: string; hint: string }> = {
-  visualize: { label: "Visualize", hint: "Your agent crew at work, live across every project." },
+  activity: { label: "Activity", hint: "What your agents are doing and reported, live across every project." },
   containers: { label: "Containers", hint: "Docker containers, stacks and the app catalog." },
   terminal: { label: "Terminal", hint: "A shell on the server in the browser." },
   files: { label: "Files", hint: "Browse and edit a project's files or any server folder." },

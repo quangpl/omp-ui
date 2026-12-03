@@ -221,7 +221,7 @@ export function LiveAgents({
         )}
         {entries.length > shown.length && (
           <Link
-            href="/visualize"
+            href="/activity"
             className={cn(
               "pressable mt-2 flex min-h-11 items-center gap-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground md:min-h-0",
               FOCUS_RING,

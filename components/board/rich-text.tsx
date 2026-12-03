@@ -1,6 +1,7 @@
 "use client";
 
 import { type MouseEvent as ReactMouseEvent, type ReactNode, useMemo, useState } from "react";
+import { CodeBlock } from "@/components/board/code-block";
 import { ImageOffIcon, SquareCheckIcon, SquareIcon } from "lucide-react";
 import { openAttachment } from "@/components/attachment-viewer";
 import {
@@ -21,7 +22,7 @@ import { cn } from "@/lib/utils";
  * rendered as React elements only (no HTML injection, no `dangerouslySetInnerHTML`):
  * ATX headings, paragraphs (newlines kept), bullet/ordered lists (nested, loose/tight,
  * `- [ ]` task items), `>` quotes, `---` rules, pipe tables with alignment, ``` / ~~~ fences
- * (language label, no highlighting), `code`, **bold**, *italic*, ~~strike~~, [links](…),
+ * (language label, copy button, syntax colours, diff lines), `code`, **bold**, *italic*, ~~strike~~, [links](…),
  * ![images](…), <autolinks>, bare https URLs and bare `/api/v1/…/files/…` paths.
  * Link and image targets are limited by `isSafeUrl` (http(s), mailto for links, `/api/v1/`);
  * anything else stays literal text. Images and links to shared files (`/api/v1/…/files/…`)
@@ -299,18 +300,7 @@ function renderListItem(
 function renderBlock(block: MdBlock, ctx: InlineContext, key: string, scope: BlockScope): ReactNode {
   switch (block.kind) {
     case "code":
-      return (
-        <div key={key} className="max-w-full min-w-0 overflow-hidden rounded-md bg-foreground/[0.06]">
-          {block.lang && (
-            <div className="border-b border-foreground/[0.06] px-2.5 py-1 font-mono text-[0.7rem] leading-none text-muted-foreground select-none">
-              {block.lang}
-            </div>
-          )}
-          <pre className="max-w-full overflow-x-auto px-2.5 py-2 font-mono text-xs leading-relaxed whitespace-pre">
-            <code>{block.text}</code>
-          </pre>
-        </div>
-      );
+      return <CodeBlock key={key} text={block.text} lang={block.lang} />;
     case "heading": {
       const Tag = `h${block.level}` as const;
       return (

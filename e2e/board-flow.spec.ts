@@ -142,10 +142,9 @@ test("card lifecycle: edit, feedback, agent run to Done, log, reopen by comment"
   await expect(firstFeedback.getByText(/^Resolved/)).toBeVisible();
   await expect(firstFeedback.getByText("Open", { exact: true })).toHaveCount(0);
 
-  // The agent log shows the run and its streamed events.
-  await detail.getByRole("tab", { name: /Agent log/ }).click();
+  // The Activity stream shows the run and its streamed events next to the comments.
   const log = detail.getByRole("tabpanel");
-  await expect(log.getByText("Succeeded", { exact: true })).toBeVisible();
+  await expect(log.getByRole("button", { name: /^Succeeded/ })).toBeVisible();
   await expect(log.getByText(/^Starting agent in /)).toBeVisible();
   // Steps view: a tool call reads as its intent; tapping it reveals the exact command.
   const toolCall = log.getByTestId("log-action").filter({ hasText: "Running the tests" });
@@ -156,7 +155,7 @@ test("card lifecycle: edit, feedback, agent run to Done, log, reopen by comment"
   await expect(log.getByText("Agent finished")).toBeVisible();
 
   // Commenting on a Done card reopens it; the agent resumes its session and finishes again.
-  await detail.getByRole("tab", { name: /Activity/ }).click();
+  // The composer stays at the bottom of the same Activity stream.
   await expect(
     detail.getByText("Sending feedback reopens this card and the agent continues"),
   ).toBeVisible();
@@ -167,10 +166,10 @@ test("card lifecycle: edit, feedback, agent run to Done, log, reopen by comment"
   await expect(agentReply).toHaveCount(2);
   await expect(status).toHaveText(/Done/);
 
-  await detail.getByRole("tab", { name: /Agent log/ }).click();
-  await expect(log.getByText("Runs", { exact: true })).toBeVisible();
-  await expect(log.locator("button[aria-pressed]")).toHaveText([/Succeeded/, /Succeeded/]);
-  await expect(log.locator('button[aria-pressed="true"]')).toHaveCount(1);
+  // Older runs collapse into the same Activity stream; the latest run's events stay open.
+  const runHeaders = log.getByRole("button", { name: /^Succeeded\s+Started/ });
+  await expect(runHeaders).toHaveCount(2);
+  await expect(log.locator('button[aria-expanded="true"]').filter({ hasText: /^Succeeded/ })).toHaveCount(1);
   await expect(log.getByText(/^Resuming agent session in /)).toBeVisible();
   // The second omp process was started with --resume on the first run's session file.
   const argvs = fakeOmpCallsIn(board.workdir).filter((entry) => entry.kind === "argv");
@@ -257,7 +256,6 @@ test("Stop aborts a slow run and leaves the card in In progress; Revert moves it
   await expect(status).toHaveText(/In progress/);
 
   // Wait until omp actually received the prompt, so Stop interrupts a working agent.
-  await detail.getByRole("tab", { name: /Agent log/ }).click();
   const log = detail.getByRole("tabpanel");
   await expect(log.getByText("Prompt sent to agent")).toBeVisible({ timeout: AGENT_TIMEOUT });
   await expect(log.getByText("Running", { exact: true })).toBeVisible();
@@ -273,7 +271,6 @@ test("Stop aborts a slow run and leaves the card in In progress; Revert moves it
   await expect
     .poll(() => fakeOmpCallsIn(board.workdir).some((e) => e.kind === "command" && e.command?.type === "abort"))
     .toBe(true);
-  await detail.getByRole("tab", { name: /Activity/ }).click();
   await expect(detail.getByText(/Fake summary/)).toHaveCount(0);
 
   // Revert to To do: the stopped card goes back to To do and can be started again.

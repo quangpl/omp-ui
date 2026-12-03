@@ -1,4 +1,4 @@
-// Server-side roster behind the Visualize page's agent hub (GET /api/v1/agent-hub): the
+// Server-side roster behind the Activity page's agent hub (GET /api/v1/agent-hub): the
 // subagents of the most recent runs and a combined activity log, folded from the `agent` run
 // events (see lib/agent/manager.ts trackSubagent: a new subagent, a status change and a final
 // report are persisted; token counts and tool calls in between are live-only).
@@ -19,6 +19,8 @@ const AGENT_LIMIT = 400;
 const ACTIVITY_LIMIT = 300;
 const EVENT_PAGE = 1000;
 const TEXT_MAX = 240;
+/** Responses and errors keep their line breaks (the page renders them as Markdown). */
+const BODY_MAX = 4000;
 /** Folded runs kept in memory (finished runs never change, so they are read once). */
 const CACHE_MAX = 200;
 
@@ -92,8 +94,8 @@ export function foldAgentEvent(fold: RunFold, runId: string, event: { text: stri
     const about = oneLine(snapshot.description ?? snapshot.task ?? "");
     line("lifecycle", about && !prev ? `${STATUS_VERB[snapshot.status]}: ${clip(about)}` : STATUS_VERB[snapshot.status]);
   }
-  if (snapshot.output && snapshot.output !== prev?.snapshot.output) line("response", clip(oneLine(snapshot.output)));
-  if (snapshot.error && snapshot.error !== prev?.snapshot.error) line("error", clip(oneLine(snapshot.error)));
+  if (snapshot.output && snapshot.output !== prev?.snapshot.output) line("response", clip(snapshot.output.trim(), BODY_MAX));
+  if (snapshot.error && snapshot.error !== prev?.snapshot.error) line("error", clip(snapshot.error.trim(), BODY_MAX));
   tracked.snapshot = snapshot;
   tracked.lastActivityAt = event.createdAt;
   fold.agents.set(snapshot.id, tracked);

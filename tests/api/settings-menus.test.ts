@@ -36,9 +36,9 @@ describe("/settings visibleDashboardMenus", () => {
   });
 
   it("PATCH keeps canonical order without duplicates and persists", async () => {
-    const saved = await patchSettings({ visibleDashboardMenus: ["stats", "visualize", "stats"] });
-    expect(saved.visibleDashboardMenus).toEqual(["visualize", "stats"]);
-    expect((await getSettings()).visibleDashboardMenus).toEqual(["visualize", "stats"]);
+    const saved = await patchSettings({ visibleDashboardMenus: ["stats", "activity", "stats"] });
+    expect(saved.visibleDashboardMenus).toEqual(["activity", "stats"]);
+    expect((await getSettings()).visibleDashboardMenus).toEqual(["activity", "stats"]);
   });
 
   it("an empty list hides every menu instead of resetting to the defaults", async () => {
@@ -63,22 +63,36 @@ describe("/settings visibleDashboardMenus", () => {
   });
 
   it("menus added since a legacy list was saved show by default", async () => {
-    const legacy = ["visualize", "terminal", "settings"];
+    const legacy = ["activity", "terminal", "settings"];
     await (await getRepo()).setSetting("app_settings", JSON.stringify({ ompPath: "omp", visibleDashboardMenus: legacy }));
-    expect((await getSettings()).visibleDashboardMenus).toEqual(["visualize", "terminal", "files", "artifacts", "env", "mcp", "settings"]);
+    expect((await getSettings()).visibleDashboardMenus).toEqual(["activity", "terminal", "files", "artifacts", "env", "mcp", "settings"]);
+  });
+
+  it("a choice saved under the old Visualize menu id carries over to Activity", async () => {
+    const repo = await getRepo();
+    await repo.setSetting(
+      "app_settings",
+      JSON.stringify({ ompPath: "omp", visibleDashboardMenus: ["visualize", "stats"], knownDashboardMenus: [...DASHBOARD_MENU_IDS.map((id) => (id === "activity" ? "visualize" : id))] }),
+    );
+    expect((await getSettings()).visibleDashboardMenus).toEqual(["activity", "stats"]);
+    await repo.setSetting(
+      "app_settings",
+      JSON.stringify({ ompPath: "omp", visibleDashboardMenus: ["stats"], knownDashboardMenus: [...DASHBOARD_MENU_IDS.map((id) => (id === "activity" ? "visualize" : id))] }),
+    );
+    expect((await getSettings()).visibleDashboardMenus).toEqual(["stats"]);
   });
 
   it("a menu hidden after it existed stays hidden", async () => {
     await (await getRepo()).setSetting(
       "app_settings",
-      JSON.stringify({ ompPath: "omp", visibleDashboardMenus: ["visualize", "stats"] }),
+      JSON.stringify({ ompPath: "omp", visibleDashboardMenus: ["activity", "stats"] }),
     );
-    expect((await getSettings()).visibleDashboardMenus).toEqual(["visualize", "files", "artifacts", "env", "mcp", "stats"]);
+    expect((await getSettings()).visibleDashboardMenus).toEqual(["activity", "files", "artifacts", "env", "mcp", "stats"]);
 
-    const saved = await patchSettings({ visibleDashboardMenus: ["visualize", "stats"] });
-    expect(saved.visibleDashboardMenus).toEqual(["visualize", "stats"]);
+    const saved = await patchSettings({ visibleDashboardMenus: ["activity", "stats"] });
+    expect(saved.visibleDashboardMenus).toEqual(["activity", "stats"]);
     const settings = await getSettings();
-    expect(settings.visibleDashboardMenus).toEqual(["visualize", "stats"]);
+    expect(settings.visibleDashboardMenus).toEqual(["activity", "stats"]);
     // Internal bookkeeping, never part of the API.
     expect(settings).not.toHaveProperty("knownDashboardMenus");
   });
