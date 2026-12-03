@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Restart server** reinstalls the dependencies, rebuilds and restarts the current deployment (background, terminal, pm2 or systemd) instead of pulling or updating omp-ui first; `omp-ui restart` and `omp-ui pm2 restart` take `--install`.
 - Stats (quota, balances, usage totals and per-model table) cover only the Main AI provider from Settings → AI Providers; agents, projects and hourly spend are hidden while another provider has usage, as omp cannot split them.
 
 ## [0.1.6] - 2026-11-22

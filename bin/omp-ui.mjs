@@ -899,6 +899,17 @@ async function ensureDeps({ quiet = false, force = false } = {}) {
   return true;
 }
 
+/** Marker the server's Restart button leaves for a service-managed `up --foreground` (it cannot run the CLI itself: the unit's cgroup dies with the service). */
+const REBUILD_REQUEST_FILE = "rebuild.request";
+
+/** Whether a rebuild (with a dependency install) was requested before this start; clears the request. */
+function consumeRebuildRequest(cfg) {
+  const file = path.join(cfg.dataDir, REBUILD_REQUEST_FILE);
+  if (!fs.existsSync(file)) return false;
+  rmQuiet(file);
+  return !INSTALLED;
+}
+
 /** Source checkout: `git pull --ff-only`, then reinstall dependencies when the lockfile changed. */
 async function pullSources() {
   if (!fs.existsSync(path.join(ROOT, ".git"))) throw new CliError("This is not a git checkout — nothing to pull.");
@@ -1719,7 +1730,9 @@ const COMMANDS = {
         return;
       }
 
-      const state = values.rebuild ? "forced" : buildState();
+      const rebuildRequested = values.foreground && consumeRebuildRequest(cfg);
+      if (rebuildRequested) await ensureDeps({ force: true });
+      const state = values.rebuild || rebuildRequested ? "forced" : buildState();
       const runningBefore = runningPid(statePaths(cfg).pid, SERVER_MARK);
       // Under pm2/systemd, a server owned by that manager still running is a leftover of our previous incarnation.
       const allowManaged = Boolean(values.foreground && serviceManager());
@@ -1817,12 +1830,15 @@ const COMMANDS = {
     options: {
       port: PORT_OPT,
       rebuild: { type: "boolean", desc: "Force a fresh production build" },
+      install: { type: "boolean", desc: "Reinstall the dependencies first (with --rebuild)" },
     },
     async run(values) {
       if (INSTALLED) return COMMANDS.pm2.run({}, ["restart"]);
       const before = loadConfig();
       assertNotManaged(before, "restart");
       applyPortFlag(values);
+      // Install while the server still runs: a failed install leaves it untouched.
+      if (values.rebuild && values.install) await ensureDeps({ force: true });
       await stopServer(before);
       const state = values.rebuild ? "forced" : buildState();
       if (state !== "fresh") {
@@ -2077,6 +2093,7 @@ const COMMANDS = {
     options: {
       lines: { type: "string", short: "n", arg: "<lines>", desc: "Lines of history (logs, default 100)" },
       rebuild: { type: "boolean", desc: "Stop, force a fresh production build, then start (restart)" },
+      install: { type: "boolean", desc: "With --rebuild: reinstall the dependencies first (restart)" },
     },
     description:
       "Uses pm2 if installed, otherwise `npx -y pm2`. Config: ecosystem.config.cjs.\nLogs: data/pm2-out.log and data/pm2-error.log. Without an action: status.",
@@ -2088,6 +2105,8 @@ const COMMANDS = {
           return pm2Start();
         case "restart":
           if (values.rebuild && !INSTALLED) {
+            // Install while the server still runs: a failed install leaves it untouched.
+            if (values.install) await ensureDeps({ force: true });
             // Stop first: building over dist/ breaks the running server's lazily loaded chunks.
             await pm2(["stop", PM2_APP]);
             await buildOrKeepPrevious();

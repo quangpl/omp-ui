@@ -1,5 +1,6 @@
 "use client";
 
+import { AttachmentStrip } from "@/components/board/rich-text";
 import { memo, useState } from "react";
 import { ArchiveIcon, ChevronDownIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -94,6 +95,7 @@ export const LogEntryRow = memo(function LogEntryRow({
               )}
               {entry.message}
             </p>
+            <AttachmentStrip text={`${entry.message}\n${entry.details ?? ""}`} />
             {open && (
               <div className="mt-2 space-y-2">
                 {entry.details && (

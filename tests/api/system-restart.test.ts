@@ -50,7 +50,9 @@ describe("/system/restart", () => {
     writeFileSync(pidFile, `${process.ppid}\npm2\n`);
     expect(await status()).toMatchObject({ available: true, mode: "pm2", reason: null });
     writeFileSync(pidFile, `${process.ppid}\nfg\n`);
-    expect(await status()).toMatchObject({ available: false, mode: null });
+    expect(await status()).toMatchObject({ available: true, mode: "cli", reason: null });
+    writeFileSync(pidFile, `${process.ppid}\nsystemd\n`);
+    expect(await status()).toMatchObject({ available: true, mode: "systemd", reason: null });
     writeFileSync(pidFile, "");
   });
 

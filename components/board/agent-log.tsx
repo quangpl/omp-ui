@@ -40,7 +40,7 @@ import {
   formatRelative,
   useNow,
 } from "@/components/board/format";
-import { RichText } from "@/components/board/rich-text";
+import { AttachmentStrip, RichText } from "@/components/board/rich-text";
 import { RunAgents, SubagentStatusIcon, subagentAnchor } from "@/components/board/run-agents";
 import { ACTIVITY_ICON } from "@/components/visualize/activity-icons";
 import { toolActivityKind } from "@/components/visualize/activity";
@@ -139,6 +139,7 @@ function ClampText({ text, lines = 3, className }: { text: string; lines?: 2 | 3
       >
         {text}
       </p>
+      <AttachmentStrip text={text} />
       {long && (
         <button
           type="button"
@@ -187,13 +188,17 @@ function RawEventLine({ event }: { event: RunEvent }) {
           </summary>
           <div className="mt-1 ml-1.5 border-l-2 pl-3 leading-relaxed whitespace-pre-wrap italic break-words">
             {event.text}
+            <AttachmentStrip text={event.text} />
           </div>
         </details>
       );
     case "tool":
     case "agent":
       return (
-        <div className={cn("font-mono text-xs leading-relaxed text-muted-foreground", MONO_WRAP)}>{event.text}</div>
+        <div>
+          <div className={cn("font-mono text-xs leading-relaxed text-muted-foreground", MONO_WRAP)}>{event.text}</div>
+          <AttachmentStrip text={event.text} />
+        </div>
       );
     case "error":
       return (
@@ -205,6 +210,7 @@ function RawEventLine({ event }: { event: RunEvent }) {
           )}
         >
           {event.text}
+          <AttachmentStrip text={event.text} />
         </div>
       );
     default:
@@ -271,11 +277,13 @@ function ToolActionRow({ action }: { action: ToolAction }) {
               {detail}
             </pre>
           )}
+          <AttachmentStrip text={detail} />
           {failed && action.error !== "" && (
             <pre className="scrollbar-subtle max-h-60 overflow-auto overscroll-contain rounded-md bg-destructive/10 px-2.5 py-1.5 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere text-destructive dark:bg-destructive/20">
               {action.error}
             </pre>
           )}
+          <AttachmentStrip text={action.error} />
         </div>
       </details>
     </li>

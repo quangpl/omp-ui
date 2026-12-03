@@ -1645,8 +1645,9 @@ export interface RestartStatus {
   /** Whether the button can restart this server; `reason` says why not. */
   available: boolean;
   /**
-   * "cli": started by `omp-ui up`/`start`; "pm2": supervised by pm2; "systemd": the omp-ui.service user
-   * unit (restarted via `systemctl --user restart`; its `up --foreground` rebuilds when the sources changed).
+   * "cli": started by `omp-ui up`/`start` (background or `-f` in a terminal; the restart runs it in the
+   * background); "pm2": supervised by pm2; "systemd": the omp-ui.service user unit (restarted via
+   * `systemctl --user restart`; its `up --foreground` installs and rebuilds on a rebuild request).
    */
   mode: "cli" | "pm2" | "systemd" | null;
   reason: string | null;

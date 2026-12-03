@@ -111,8 +111,8 @@ function Step({ state, children }: { state: "done" | "active" | "pending"; child
 }
 
 /**
- * Global "Restart server" dialog: stops the server, rebuilds it from the current sources and starts
- * it again (through the omp-ui CLI), then reloads the page on the new build.
+ * Global "Restart server" dialog: reinstalls the dependencies, stops the server, rebuilds it from the
+ * current sources and starts it again then reloads the page on the new build.
  */
 export function RestartServerDialog() {
   const [open, setOpen] = useState(false);
@@ -250,8 +250,8 @@ export function RestartServerDialog() {
                 ) : (
                   <>
                     <p>
-                      Stops OMP-UI, rebuilds it from the current sources and starts it again. The app is unavailable
-                      for about a minute.
+                      Reinstalls the dependencies, rebuilds OMP-UI from the current sources and starts it again.
+                      The app is unavailable while it builds (about a minute).
                     </p>
                     {status.running > 0 && (
                       <p className="mt-2 font-medium text-amber-600 dark:text-amber-400">
@@ -266,7 +266,7 @@ export function RestartServerDialog() {
                 <ol className="mt-1 grid gap-2 text-foreground">
                   <Step state={phase.name === "stopping" ? "active" : "done"}>Stopping the server</Step>
                   <Step state={phase.name === "building" ? "active" : "pending"}>
-                    Rebuilding and starting
+                    Installing, rebuilding and starting
                     {phase.name === "building" && (
                       <span className="text-muted-foreground tabular-nums">· {elapsed}</span>
                     )}

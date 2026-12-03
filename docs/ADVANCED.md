@@ -299,7 +299,7 @@ Run `./omp-ui <command>`. Add `--help` to any command for details.
 
 Settings live in `.env`, which `init` creates with permissions 600. Logs and runtime files go in `./data`.
 
-**Restart from the browser.** The **Restart server** button in the header (↻; on phones, in the account menu) does `omp-ui restart --rebuild` for you: it stops the server, builds the current sources and starts it again, then reloads the page on the new build. The app is down while it builds (about a minute), and running agents are interrupted, then resume by themselves (with automatic retries on). If the build fails, the previous build keeps running and the dialog shows the build output (also in `data/restart.log`). It works for a server started with `omp-ui up`/`start`, under pm2 or under systemd (there it runs `systemctl --user restart omp-ui.service`, which rebuilds when the sources changed); Docker, `omp-ui dev` and `omp-ui start -f` show why they can't restart from the browser.
+**Restart from the browser.** The **Restart server** button in the header (↻; on phones, in the account menu) does `omp-ui restart --rebuild --install` for you: it reinstalls the dependencies (the server keeps running meanwhile; a failed install changes nothing), stops the server, builds the current sources and starts it again. It does not fetch a new version; run `omp-ui update` for that, then reloads the page on the new build. The app is down while it builds (about a minute), and running agents are interrupted, then resume by themselves (with automatic retries on). If the build fails, the previous build keeps running and the dialog shows the build output (also in `data/restart.log`). It works for a server started with `omp-ui up`/`start`, under pm2 or under systemd (there it leaves a rebuild request and runs `systemctl --user restart omp-ui.service`, whose `up --foreground` then installs and rebuilds); a server attached to a terminal (`omp-ui start -f`) comes back in the background. Docker and `omp-ui dev` show why they can't restart from the browser.
 
 ## Databases
 
@@ -370,7 +370,7 @@ omp-ui systemd install       # or just install the service
   ```
 
 - `PATH` is captured at install time. Re-run `omp-ui systemd install` after changing it (e.g. a new Node or omp location).
-- While systemd runs it, plain `omp-ui stop` / `restart` refuse; use `omp-ui systemd stop` / `restart`. The browser **Restart server** button runs `systemctl --user restart omp-ui.service`.
+- While systemd runs it, plain `omp-ui stop` / `restart` refuse; use `omp-ui systemd stop` / `restart`. The browser **Restart server** button leaves a rebuild request and runs `systemctl --user restart omp-ui.service`; the unit then reinstalls the dependencies and rebuilds.
 - On stop, systemd sends SIGTERM to the CLI only, which passes it to the supervisor, and the server stops its agents. Anything left after 30 s is killed (`KillMode=mixed`, `TimeoutStopSec=30`).
 
 ### Plain `omp-ui up` / `start`

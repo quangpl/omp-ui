@@ -425,3 +425,27 @@ export function RichText({
     <div className={cn("flex min-w-0 flex-col gap-2 break-words", className)}>{renderBlocks(blocks, ctx, "b")}</div>
   );
 }
+
+/**
+ * Previews of the images and viewable files a plain-text surface (tool arguments, errors, thinking,
+ * raw events, log lines) mentions (JSON quotes and braces around a path are treated as separators): thumbnails for images, chips for other files. Renders nothing
+ * when the text references none.
+ */
+export function AttachmentStrip({ text, className }: { text: string | undefined; className?: string }) {
+  const attachments = useMemo(() => (text ? extractAttachments(text.replace(/[\\"'{}<>]/g, " ")) : []), [text]);
+  if (attachments.length === 0) return null;
+  const ctx: InlineContext = { attachments, images: "thumbnail" };
+  return (
+    <div className={cn("flex min-w-0 flex-wrap items-start", className)}>
+      {attachments.map((attachment) =>
+        attachmentKind(attachment) === "image" ? (
+          <InlineImage key={attachment.url} attachment={attachment} alt="" ctx={ctx} />
+        ) : (
+          <span key={attachment.url} className="mr-2 my-1">
+            <AttachmentChip attachment={attachment} label={attachment.name} ctx={ctx} />
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
