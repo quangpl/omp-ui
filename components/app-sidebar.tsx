@@ -4,12 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Collapsible } from "radix-ui";
+import { toast } from "sonner";
 import {
   ArrowRightIcon,
   ChartColumnIcon,
   ChevronRightIcon,
   SlidersHorizontalIcon,
   ChevronsUpDownIcon,
+  EyeIcon,
+  EyeOffIcon,
   KeyboardIcon,
   LogOutIcon,
   PinIcon,
@@ -55,6 +58,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSkeleton,
@@ -68,6 +72,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { GO_SHORTCUTS } from "@/hooks/use-go-hotkeys";
 import { api } from "@/lib/api-client";
+import { setProjectHidden, useHiddenProjects } from "@/lib/hidden-projects";
 import { isMenuHrefVisible, useVisibleDashboardMenus } from "@/lib/dashboard-menus";
 import { recentProjects } from "@/lib/recent-projects";
 import type { BoardWithCounts } from "@/lib/types";
@@ -216,12 +221,27 @@ function ProjectTile({ name, active }: { name: string; active: boolean }) {
 function ProjectsGroup({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
   const { openMobile } = useSidebar();
   const [open, setOpen] = useState(true);
+  const [showHidden, setShowHidden] = useState(false);
+  const hiddenIds = useHiddenProjects();
   // Opening the phone sheet refreshes too, so it never shows a stale list.
   const boards = useSidebarBoards(`${pathname}|${openMobile}`);
 
   // The most recently opened projects; "All projects" leads to the rest on the dashboard.
-  const listed = boards ? recentProjects(boards, pathname.startsWith("/b/") ? pathname.split("/")[2] : undefined) : [];
-  const overflow = boards ? boards.length - listed.length : 0;
+  const shown = boards?.filter((board) => !hiddenIds.has(board.id)) ?? [];
+  const hidden = boards?.filter((board) => hiddenIds.has(board.id)) ?? [];
+  const listed = recentProjects(shown, pathname.startsWith("/b/") ? pathname.split("/")[2] : undefined);
+  const overflow = shown.length - listed.length;
+
+  const hide = (board: BoardWithCounts) => {
+    setProjectHidden(board.id, true);
+    toast(`Hidden from the sidebar`, {
+      description: board.name,
+      action: {
+        label: "Undo",
+        onClick: () => setProjectHidden(board.id, false),
+      },
+    });
+  };
 
   return (
     <Collapsible.Root open={open} onOpenChange={setOpen} asChild>
@@ -230,8 +250,8 @@ function ProjectsGroup({ pathname, onNavigate }: { pathname: string; onNavigate:
         <SidebarGroupLabel asChild>
           <Collapsible.Trigger className="w-full gap-1 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground max-md:h-11 max-md:px-3">
             Your projects
-            {boards && boards.length > 0 && (
-              <span className="ml-1 text-sidebar-foreground/50 tabular-nums">{boards.length}</span>
+            {boards && shown.length > 0 && (
+              <span className="ml-1 text-sidebar-foreground/50 tabular-nums">{shown.length}</span>
             )}
             <ChevronRightIcon className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 motion-reduce:transition-none" />
           </Collapsible.Trigger>
@@ -245,8 +265,10 @@ function ProjectsGroup({ pathname, onNavigate }: { pathname: string; onNavigate:
                     <SidebarMenuSkeleton showIcon className="max-md:h-11" />
                   </SidebarMenuItem>
                 ))}
-              {boards?.length === 0 && (
-                <li className="px-2 py-1.5 text-xs text-sidebar-foreground/60 max-md:px-3">No projects yet.</li>
+              {boards && shown.length === 0 && (
+                <li className="px-2 py-1.5 text-xs text-sidebar-foreground/60 max-md:px-3">
+                  {hidden.length > 0 ? "All projects are hidden." : "No projects yet."}
+                </li>
               )}
               {listed.map((board) => {
                 const href = `/b/${board.id}`;
@@ -291,6 +313,10 @@ function ProjectsGroup({ pathname, onNavigate }: { pathname: string; onNavigate:
                           {board.pinned ? <PinOffIcon /> : <PinIcon />}
                           {board.pinned ? "Unpin from dashboard" : "Pin to dashboard"}
                         </ContextMenuItem>
+                        <ContextMenuItem onSelect={() => hide(board)}>
+                          <EyeOffIcon />
+                          Hide from sidebar
+                        </ContextMenuItem>
                       </ContextMenuContent>
                     </ContextMenu>
                   </SidebarMenuItem>
@@ -307,6 +333,47 @@ function ProjectsGroup({ pathname, onNavigate }: { pathname: string; onNavigate:
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )}
+              {hidden.length > 0 && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    className={cn(ROW, "text-sidebar-foreground/65")}
+                    aria-expanded={showHidden}
+                    onClick={() => setShowHidden((value) => !value)}
+                  >
+                    <EyeOffIcon />
+                    <span className="flex-1 truncate">{showHidden ? "Hide hidden projects" : "Hidden projects"}</span>
+                    <span className="font-mono text-xs tabular-nums">{hidden.length}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+              {showHidden &&
+                hidden.map((board) => (
+                  <SidebarMenuItem key={board.id}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname === `/b/${board.id}`}
+                      className={cn(ROW, ACTIVE_ROW, "opacity-60")}
+                    >
+                      <Link
+                        href={`/b/${board.id}`}
+                        aria-label={`Hidden project ${board.name}`}
+                        title={board.name}
+                        onClick={onNavigate}
+                      >
+                        <ProjectTile name={board.name} active={false} />
+                        <span className="min-w-0 flex-1 truncate">{board.name}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                    <SidebarMenuAction
+                      aria-label={`Show ${board.name} in the sidebar`}
+                      title="Show in sidebar"
+                      className="max-md:top-3"
+                      onClick={() => setProjectHidden(board.id, false)}
+                    >
+                      <EyeIcon />
+                    </SidebarMenuAction>
+                  </SidebarMenuItem>
+                ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </Collapsible.Content>
@@ -438,8 +505,15 @@ export function AppSidebar() {
         <SidebarMenuButton
           asChild
           isActive={active}
-          tooltip={{ children: <TooltipLabel label={label} keys={key ? ["G", key] : undefined} /> }}
-          className={cn(ROW, ACTIVE_ROW, "data-active:[&>svg:first-child]:text-primary", containers && "pr-9 max-md:pr-12")}
+          tooltip={{
+            children: <TooltipLabel label={label} keys={key ? ["G", key] : undefined} />,
+          }}
+          className={cn(
+            ROW,
+            ACTIVE_ROW,
+            "data-active:[&>svg:first-child]:text-primary",
+            containers && "pr-9 max-md:pr-12",
+          )}
         >
           <Link href={href} aria-current={pathname === href ? "page" : undefined} onClick={closeMobile}>
             <Icon />
@@ -502,7 +576,9 @@ export function AppSidebar() {
         <SidebarMenu className="gap-1">
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip={{ children: <TooltipLabel label="New task" keys={["N"]} /> }}
+              tooltip={{
+                children: <TooltipLabel label="New task" keys={["N"]} />,
+              }}
               onClick={() => {
                 closeMobile();
                 openNewCard();
@@ -525,7 +601,9 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton
               variant="outline"
-              tooltip={{ children: <TooltipLabel label="Search" keys={["⌘", "K"]} /> }}
+              tooltip={{
+                children: <TooltipLabel label="Search" keys={["⌘", "K"]} />,
+              }}
               onClick={() => {
                 closeMobile();
                 openCommandPalette();
@@ -550,9 +628,7 @@ export function AppSidebar() {
           <SidebarGroupLabel className="max-md:px-3">Navigate</SidebarGroupLabel>
           <SidebarGroupContent>
             <nav aria-label="Main">
-              <SidebarMenu className="gap-0.5">
-                {mainTabs.map(renderTab)}
-              </SidebarMenu>
+              <SidebarMenu className="gap-0.5">{mainTabs.map(renderTab)}</SidebarMenu>
               {advancedTabs.length > 0 && (
                 <Collapsible.Root
                   open={advancedOpen}
