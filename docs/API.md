@@ -185,7 +185,7 @@ A board is one project. `workdir` is the main folder (omp runs there); `extraFol
 | DELETE | `/boards/:id` | – | `{ ok: true }` (stops its agents, cascades, removes its shared files and every card's files, workspace and marked Docker resources) |
 | POST | `/boards/:id/access` | – | `Board` with `lastAccessedAt` set to now; `updatedAt` stays as it was. The board page calls it on open; the sidebar's **Your projects** lists the 10 most recently opened projects, in list order (never-opened ones only fill leftover spots). 404 for a project you can't see |
 | GET | `/boards/:id/tasks` | – | `Task[]` |
-| POST | `/boards/:id/tasks` | `{ title, description?, status?, position? }` or `{ text, position? }` | `Task` (201). Creating directly in `in_progress` with autoRun starts the agent. `text`: a card from free text, see [New cards from text](#new-cards-from-text) |
+| POST | `/boards/:id/tasks` | `{ title, description?, status?, position? }` or `{ text, position?, start? }` | `Task` (201). Creating directly in `in_progress` with autoRun starts the agent. `text`: a card from free text, see [New cards from text](#new-cards-from-text) |
 | GET | `/boards/:id/files` | – | `SharedFiles` of the board (shared with every card's agent) |
 | POST | `/boards/:id/files?name=<file>` | raw file bytes | `SharedFiles` (201); replaces a file of the same name; max 100 MB |
 | GET | `/boards/:id/files/<name>` | – | the file, served like `/tasks/:id/files/<name>` (`?download=1` forces a download) |
@@ -254,7 +254,7 @@ Git never prompts: commands run without a terminal (`GIT_TERMINAL_PROMPT=0`, SSH
 
 ### New cards from text
 
-- `POST /boards/:id/tasks` with `{ text, position? }` (`text`: 1–2,000,000 characters) → `Task` (201) in `in_progress` with its agent started right away (whatever the board's `autoRun`); no agent rewrites the text.
+- `POST /boards/:id/tasks` with `{ text, position?, start? }` (`text`: 1–2,000,000 characters) → `Task` (201) in `in_progress` with its agent started right away (whatever the board's `autoRun`); no agent rewrites the text. `start: false` leaves the agent idle: the New task dialog uses it to upload attached files (`POST /tasks/:id/files`) and then comment with their links, which starts the agent with the files in its first prompt.
 - A single line of up to 100 characters is the title as typed, with an empty description. Otherwise the title is the first line (Markdown list and heading markers stripped; its first sentence when over 80 characters; clipped to 80) and the description is the text verbatim.
 - Text over 20,000 characters is also saved word for word as the card file `brief.md`; the description is clipped and gets a line pointing the agent to it.
 

@@ -9,8 +9,9 @@ import { writeTextFile } from "@/lib/files";
 import type { Board, Task } from "@/lib/types";
 
 /**
- * Create a card from `text` and start its agent. A text too long for the description is kept
- * whole as `BRIEF_FILE` among the card's files; if that write fails the card is removed again.
+ * Create a card from `text` and start its agent (unless `start` is false: the caller starts it later,
+ * e.g. by commenting once the files it attaches are uploaded). A text too long for the description is
+ * kept whole as `BRIEF_FILE` among the card's files; if that write fails the card is removed again.
  */
 export async function createCardFromText(input: {
   repo: Repository;
@@ -20,6 +21,8 @@ export async function createCardFromText(input: {
   position?: number;
   /** Scheduler whose run creates this card (lib/scheduler.ts); default null. */
   schedulerId?: string | null;
+  /** Start the agent now; default true. */
+  start?: boolean;
 }): Promise<Task> {
   const { repo, manager, board, position } = input;
   const text = input.text.trim();
@@ -41,5 +44,5 @@ export async function createCardFromText(input: {
     }
   }
   publish({ type: "task.updated", task });
-  return manager.start(task.id);
+  return input.start === false ? task : manager.start(task.id);
 }

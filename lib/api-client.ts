@@ -612,8 +612,8 @@ export const api = {
         position?: number;
       },
     ) => request<Task>(`/boards/${boardId}/tasks`, { method: "POST", json: input }),
-    /** A card from free text, created in In progress with the text as typed and its agent started. */
-    createFromText: (boardId: string, input: { text: string; position?: number }) =>
+    /** A card from free text, created in In progress with the text as typed and its agent started (unless `start` is false). */
+    createFromText: (boardId: string, input: { text: string; position?: number; start?: boolean }) =>
       request<Task>(`/boards/${boardId}/tasks`, { method: "POST", json: input }),
     get: (id: string) => request<TaskDetail>(`/tasks/${id}`),
     update: (

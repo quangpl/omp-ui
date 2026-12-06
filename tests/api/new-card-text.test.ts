@@ -106,6 +106,23 @@ describe("POST /boards/:id/tasks with text", () => {
     await api(taskStopRoute, "POST", `/tasks/${res.body.id}/stop`, { params: { id: res.body.id } });
   });
 
+  it("with start: false leaves the agent idle until a comment (the attached files) arrives, and puts it in the first prompt", async () => {
+    const res = await createFromText({ text: "review the attached mock", start: false });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ status: "in_progress", agentState: "idle" });
+    const id = res.body.id;
+    await api(taskCommentsRoute, "POST", `/tasks/${id}/comments`, {
+      body: { body: `[mock.png](/api/v1/tasks/${id}/files/mock.png)` },
+      params: { id },
+    });
+    await waitFor(async () => (await getCard(id)).task.status === "done");
+    expect(runPrompt("review the attached mock") ?? "").toContain("mock.png");
+  });
+
+  it("rejects a non-boolean start", async () => {
+    expect((await createFromText({ text: "x", start: "no" })).status).toBe(400);
+  });
+
   it("validates the text and the project", async () => {
     expect((await createFromText({ text: "  " })).status).toBe(400);
     expect((await createFromText({})).status).toBe(400);

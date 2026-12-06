@@ -168,12 +168,12 @@ function GlobalNewCardDialog({
 
   const board = boards?.find((b) => b.id === boardId);
 
-  const create: CreateFromText = async (text) => {
+  const create: CreateFromText = async (text, files) => {
     if (!board) {
       toast.error("Pick a project first");
       return false;
     }
-    const task = await createCardFromText(board.id, text);
+    const task = await createCardFromText(board.id, text, { files });
     if (!task) return false;
     localStorage.setItem(LAST_BOARD_KEY, board.id);
     toastCardAdded(task, {

@@ -1,7 +1,15 @@
 "use client";
 
-import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import {
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { Loader2, Paperclip, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,11 +22,15 @@ import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VoiceInputButton } from "@/components/voice-input-button";
+import { ComposerAttachmentStrip } from "@/components/board/composer-attachments";
+import { useComposerAttachments } from "@/hooks/use-composer-attachments";
+import type { NewCardFile } from "@/hooks/use-board";
+import { MAX_ATTACHMENTS } from "@/lib/composer-attachments";
 import { useComposerAutocomplete } from "@/components/board/composer-autocomplete";
 import { cn } from "@/lib/utils";
 
 /** Resolves true when the card was created (the form then resets). */
-export type CreateFromText = (text: string) => Promise<boolean>;
+export type CreateFromText = (text: string, files?: NewCardFile[]) => Promise<boolean>;
 
 /** Default footer hint: what happens on create, then the composer keys. */
 const DEFAULT_HINT = (
@@ -59,6 +71,7 @@ export function NewTaskForm({
   canSubmit = true,
   resetOnSubmit = true,
   autoFocus = true,
+  attachments = false,
 }: {
   onSubmit: CreateFromText;
   onCancel?: () => void;
@@ -87,6 +100,8 @@ export function NewTaskForm({
   /** Clear the text after a successful submit. */
   resetOnSubmit?: boolean;
   autoFocus?: boolean;
+  /** Let the user attach files (picked, pasted or dropped); they are passed to `onSubmit`. */
+  attachments?: boolean;
 }) {
   const id = useId();
   const [text, setTextState] = useState(initialText);
@@ -94,6 +109,29 @@ export function NewTaskForm({
   /** The last submit failed (the caller toasted why); cleared as soon as the text changes. */
   const [failed, setFailed] = useState(false);
   const composeRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const files = useComposerAttachments();
+  const [dragging, setDragging] = useState(false);
+  const hasFiles = (event: DragEvent) => attachments && Array.from(event.dataTransfer.types).includes("Files");
+  const dragRing = "rounded-lg ring-2 ring-primary/60 ring-offset-8 ring-offset-background";
+  /** Files dropped anywhere on the form are attached. */
+  const dropProps = {
+    onDragOver: (event: DragEvent<HTMLFormElement>) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = busy ? "none" : "copy";
+      setDragging(true);
+    },
+    onDragLeave: (event: DragEvent<HTMLFormElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+    },
+    onDrop: (event: DragEvent<HTMLFormElement>) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setDragging(false);
+      if (!busy) files.add(Array.from(event.dataTransfer.files));
+    },
+  };
   const setText = (next: string) => {
     setTextState(next);
     setFailed(false);
@@ -107,10 +145,13 @@ export function NewTaskForm({
     if (!value || busy || !canSubmit) return;
     setBusy(true);
     setFailed(false);
-    const ok = await onSubmit(value);
+    const ok = await onSubmit(value, attachments ? files.attachments : []);
     setBusy(false);
     if (!ok) setFailed(true);
-    else if (resetOnSubmit) setText("");
+    else {
+      if (resetOnSubmit) setText("");
+      files.clear();
+    }
   };
 
   const submitKeys = (event: KeyboardEvent) => {
@@ -150,8 +191,8 @@ export function NewTaskForm({
         className={
           page
             ? // Fixed sizing so the flex height wins over the content height and long text scrolls inside.
-              "min-h-24 flex-1 resize-none field-sizing-fixed pr-10 text-base md:text-sm"
-            : "max-h-[45dvh] min-h-36 resize-none pr-10 text-base md:text-sm"
+              `min-h-24 flex-1 resize-none field-sizing-fixed ${attachments ? "pr-[4.25rem]" : "pr-10"} text-base md:text-sm`
+            : `max-h-[45dvh] min-h-36 resize-none ${attachments ? "pr-[4.25rem]" : "pr-10"} text-base md:text-sm`
         }
         aria-autocomplete="list"
         aria-invalid={failed || undefined}
@@ -160,12 +201,46 @@ export function NewTaskForm({
         data-suggesting={slash.suggesting || undefined}
         onChange={(event) => setText(event.target.value)}
         onSelect={slash.onSelect}
+        onPaste={(event) => {
+          // Screenshots and copied files arrive as clipboard files; plain text pastes are left alone.
+          const pasted = Array.from(event.clipboardData.files);
+          if (!attachments || busy || pasted.length === 0) return;
+          event.preventDefault();
+          files.add(pasted, true);
+        }}
         onKeyDown={(event) => {
           if (slash.onKeyDown(event)) return;
           submitKeys(event);
         }}
       />
       {slash.ghost}
+      {attachments && (
+        <>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            hidden
+            tabIndex={-1}
+            onChange={(event) => {
+              files.add(Array.from(event.target.files ?? []));
+              event.target.value = "";
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={busy || files.attachments.length >= MAX_ATTACHMENTS}
+            aria-label="Attach files"
+            title="Attach files"
+            className="absolute right-9 bottom-1.5 size-7 rounded-md"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Paperclip aria-hidden />
+          </Button>
+        </>
+      )}
       <VoiceInputButton className="absolute right-1.5 bottom-1.5 size-7 rounded-md" value={text} onChange={setText} disabled={busy} />
     </div>
   );
@@ -176,10 +251,11 @@ export function NewTaskForm({
     </>
   );
   const disabled = !text.trim() || busy || !canSubmit;
+  const strip = attachments && <ComposerAttachmentStrip attachments={files.attachments} onRemove={files.remove} disabled={busy} />;
 
   if (page) {
     return (
-      <form className={cn("flex min-h-0 flex-1 flex-col", className)} onSubmit={onFormSubmit}>
+      <form className={cn("flex min-h-0 flex-1 flex-col", dragging && dragRing, className)} onSubmit={onFormSubmit} {...dropProps}>
         {/* Normally nothing here overflows (the textarea absorbs the height); the scroll is a
             fallback for very short viewports, e.g. the keyboard plus the open slash menu. */}
         <div className="scrollbar-subtle mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pt-4 pb-3 sm:px-6">
@@ -187,6 +263,7 @@ export function NewTaskForm({
           <div className="flex flex-1 flex-col gap-2">
             {labelNode}
             {textarea}
+            {strip}
             {errorNode}
             {slash.suggestion}
             {slash.menu ?? (
@@ -223,11 +300,12 @@ export function NewTaskForm({
   }
 
   return (
-    <form className={cn("flex flex-col gap-4", className)} onSubmit={onFormSubmit}>
+    <form className={cn("flex flex-col gap-4", dragging && dragRing, className)} onSubmit={onFormSubmit} {...dropProps}>
       {projectField}
       <div className="flex flex-col gap-2">
         {labelNode}
         {textarea}
+        {strip}
         {errorNode}
         {slash.suggestion}
         {slash.menu}
@@ -269,8 +347,8 @@ export function NewTaskDialog({
   /** Project whose files the "@" picker searches. */
   boardId?: string | null;
 }) {
-  const submit: CreateFromText = async (text) => {
-    const ok = await onCreate(text);
+  const submit: CreateFromText = async (text, files) => {
+    const ok = await onCreate(text, files);
     if (ok) onOpenChange(false);
     return ok;
   };
@@ -299,6 +377,7 @@ export function NewTaskDialog({
           onCancel={() => onOpenChange(false)}
           projectField={projectField}
           boardId={boardId}
+          attachments
         />
         <p className="-mt-1 text-xs text-muted-foreground max-md:hidden">
           <Kbd>Ctrl</Kbd>

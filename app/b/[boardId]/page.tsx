@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useBoard, useGitStatus } from "@/hooks/use-board";
+import { type NewCardFile, useBoard, useGitStatus } from "@/hooks/use-board";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useTaskCompletionNotifications } from "@/hooks/use-task-completion-notifications";
@@ -158,7 +158,8 @@ function BoardScreen() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedTaskId, columns, switchTask]);
 
-  const create = async (text: string) => (await controller.createFromText(text)) !== null;
+  const create = async (text: string, files?: NewCardFile[]) =>
+    (await controller.createFromText(text, files)) !== null;
 
   // Phones get the full "New task" page (the board stays right behind it in history); desktop
   // the dialog. Whether it's a phone is decided at click time.

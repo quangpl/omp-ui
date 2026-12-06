@@ -13,6 +13,7 @@ import {
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ApiRequestError, api, subscribeEvents } from "@/lib/api-client";
+import { attachmentLink, buildCommentBody, uploadFileName } from "@/lib/composer-attachments";
 import { SUBAGENT_STATUS_LABELS, parseSubagent } from "@/lib/subagents";
 import {
   TASK_STATUSES,
@@ -272,21 +273,59 @@ export async function createCard(
   return task;
 }
 
+/** A file attached to a new card: the bytes and the name it is shown and linked under. */
+export interface NewCardFile {
+  file: Blob;
+  name: string;
+}
+
+/**
+ * Upload `files` to the card and comment with their links. The comment is what hands them to the
+ * agent: it is part of the first prompt, and it starts the (not yet started) card.
+ */
+async function attachFiles(task: Task, files: NewCardFile[]): Promise<void> {
+  const now = new Date();
+  const links: string[] = [];
+  for (const [index, { file, name }] of files.entries()) {
+    const uploaded = uploadFileName(name, index + 1, now);
+    await api.files.upload("tasks", task.id, file, uploaded);
+    links.push(attachmentLink(task.id, name, uploaded));
+  }
+  await api.tasks.comment(task.id, buildCommentBody("", links));
+}
+
 /**
  * Create a card from free text: it lands in In progress with the text as typed and its agent starts
- * right away. Toasts and resolves `null` when the card couldn't be created.
+ * right away. With `files` the agent starts once they are uploaded, and a card whose files could not
+ * be attached is removed again. Toasts and resolves `null` when the card couldn't be created.
  */
 export async function createCardFromText(
   boardId: string,
   text: string,
-  options: { position?: number; onCreated?: (task: Task) => void } = {},
+  options: { position?: number; files?: NewCardFile[]; onCreated?: (task: Task) => void } = {},
 ): Promise<Task | null> {
+  const files = options.files ?? [];
   try {
-    const task = await api.tasks.createFromText(boardId, { text, position: options.position });
+    let task = await api.tasks.createFromText(boardId, {
+      text,
+      position: options.position,
+      ...(files.length > 0 ? { start: false } : {}),
+    });
+    if (files.length > 0) {
+      try {
+        await attachFiles(task, files);
+      } catch (err) {
+        await api.tasks.remove(task.id).catch(() => undefined);
+        throw err;
+      }
+      task = (await api.tasks.get(task.id).catch(() => null))?.task ?? task;
+    }
     options.onCreated?.(task);
     return task;
   } catch (err) {
-    toast.error("Couldn't create card", { description: message(err) });
+    toast.error(files.length > 0 ? "Couldn't create card with its files" : "Couldn't create card", {
+      description: message(err),
+    });
     return null;
   }
 }
@@ -326,7 +365,7 @@ export interface BoardController {
    * A card from free text, in In progress with its agent started. Toasts and resolves `null` on
    * failure.
    */
-  createFromText: (text: string) => Promise<Task | null>;
+  createFromText: (text: string, files?: NewCardFile[]) => Promise<Task | null>;
   /** Start / stop a card's agent; toasts on failure. */
   runAgent: (taskId: string) => Promise<void>;
   stopAgent: (taskId: string) => Promise<void>;
@@ -706,8 +745,9 @@ export function useBoard(boardId: string, options: UseBoardOptions = {}): BoardC
   );
 
   const createFromText = useCallback(
-    async (text: string): Promise<Task | null> => {
+    async (text: string, files?: NewCardFile[]): Promise<Task | null> => {
       const task = await createCardFromText(boardId, text, {
+        files,
         position: endPosition("in_progress"),
         onCreated: upsertTask,
       });

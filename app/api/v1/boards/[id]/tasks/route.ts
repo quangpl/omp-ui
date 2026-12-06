@@ -4,6 +4,7 @@ import { publish } from "@/lib/events";
 import { deleteCard } from "@/lib/server/delete-card";
 import { json, readJson, withApi } from "@/lib/server/http";
 import {
+  parseBoolean,
   parseBrief,
   parseDescription,
   parsePosition,
@@ -24,8 +25,8 @@ export const GET = withApi<Params>(async ({ repo, params }) => {
 
 /**
  * Create a card.
- * - `{ text, position? }`: a card from free text, created in "In progress" with its agent started
- *   right away (whatever the board's autoRun), titled from the text as typed (see lib/agent/compose.ts).
+ * - `{ text, position?, start? }`: a card from free text, created in "In progress" with its agent started
+ *   right away (whatever the board's autoRun; `start: false` leaves it idle), titled from the text as typed (see lib/agent/compose.ts).
  * - `{ title, … }`: the card as given. Created directly in "In progress" on an autoRun board → the
  *   agent starts.
  */
@@ -35,7 +36,8 @@ export const POST = withApi<Params>(async ({ req, repo, manager, params }) => {
   if (body.text !== undefined) {
     const text = parseBrief(body.text);
     const position = body.position === undefined ? undefined : parsePosition(body.position);
-    return json(await createCardFromText({ repo, manager, board, text, position }), { status: 201 });
+    const start = body.start === undefined ? undefined : parseBoolean(body.start, "start");
+    return json(await createCardFromText({ repo, manager, board, text, position, start }), { status: 201 });
   }
   const input: CreateTaskInput = {
     boardId: board.id,

@@ -102,8 +102,8 @@ export function NewCardScreen({ boardId }: { boardId: string }) {
     router.replace(newCardHref(id));
   };
 
-  const create: CreateFromText = async (text) => {
-    const task = await createCardFromText(boardId, text);
+  const create: CreateFromText = async (text, files) => {
+    const task = await createCardFromText(boardId, text, { files });
     if (!task) return false;
     localStorage.setItem(LAST_BOARD_KEY, boardId);
     setMobileColumnHint(boardId, task.status);
@@ -178,6 +178,7 @@ export function NewCardScreen({ boardId }: { boardId: string }) {
           }}
           onSubmit={create}
           boardId={boardId}
+          attachments
         />
       )}
     </div>
